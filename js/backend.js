@@ -76,6 +76,8 @@
     if (backend.user.isOwner) {
       const t = document.querySelector('.tabs button[data-tab="team"]');
       if (t) t.hidden = false;
+      const dash = document.querySelector('.tabs button[data-tab="dashboard"]');
+      if (dash) dash.hidden = false;
     }
     window.OM_START(backend);
     if (backend.user.isOwner && window.OM_ADMIN) window.OM_ADMIN.init(backend);

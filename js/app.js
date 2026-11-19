@@ -1782,6 +1782,7 @@ function renderAll(){
   else if(tab==="staff")renderStaff();
   else if(tab==="roster"){window.OM_ROSTER&&window.OM_ROSTER.render()}
   else if(tab==="invoices"){renderInvoices();renderThumbs();$("#capPanel").hidden=!canWrite}
+  else if(tab==="dashboard"){window.OM_DASHBOARD&&window.OM_DASHBOARD.render&&window.OM_DASHBOARD.render()}
   else if(tab==="team"){window.OM_ADMIN&&window.OM_ADMIN.render&&window.OM_ADMIN.render()}
   else renderItems();
 }
@@ -1793,7 +1794,8 @@ renderAll();
 window.OM_START=function(backend){
   db=backend.db;user=backend.user;downloads=backend.downloads;sample=null;myId=backend.user.id;
   canWrite=backend.user.canWrite!==false;
-  const allowed=new Set([...backend.user.tabs,...(backend.user.isOwner?["team"]:[])]);
+  const allowed=new Set([...backend.user.tabs,...(backend.user.isOwner?["team","dashboard"]:[])]);
+  if(backend.user.isOwner&&window.OM_DASHBOARD)window.OM_DASHBOARD.init(backend);
   const has=t=>allowed.has(t);
 
   // Only show the tabs this person may use, and open the first one.
