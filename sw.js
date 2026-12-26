@@ -9,7 +9,7 @@ const CACHE = "om-shell-v1";
 const SCOPE = self.registration.scope;
 const OWN = [
   "", "index.html", "css/app.css", "firebase-config.js",
-  "js/roster-engine.js", "js/roster.js", "js/app.js", "js/admin.js", "js/backend.js", "js/offline.js",
+  "js/roster-engine.js", "js/roster-theme.js", "js/roster.js", "js/app.js", "js/admin.js", "js/backend.js", "js/offline.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"
 ].map(p => new URL(p, SCOPE).href);
 const REMOTE = [

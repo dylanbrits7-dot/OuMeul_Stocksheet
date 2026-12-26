@@ -85,6 +85,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
   tab=b.dataset.tab;
   document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
   document.querySelectorAll("section.view").forEach(v=>v.hidden=v.id!=="view-"+tab);
+  if(window.OM_ROSTER)window.OM_ROSTER.theme();
   renderAll();
 }));
 

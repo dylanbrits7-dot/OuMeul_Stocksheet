@@ -218,8 +218,54 @@ async function balance(page, label = "Auto-balance") {
     ok(await page.isHidden('#rActions [data-act="all"]'), "view-only person has no Auto-balance button");
     ok(await page.isVisible('#rActions [data-act="print"]') && await page.isVisible('#rActions [data-act="text"]'), "view-only person can still print and copy");
     ok(!(await page.evaluate(() => OM_MOCK.writes.length)), "no writes from a view-only person");
+    /* Monthly background: view-only people get it, one picture per month */
+    const themed = p => p.evaluate(() => document.documentElement.classList.contains("rthemed") && !document.querySelector("#rTheme").hidden);
+    ok(await themed(page), "view-only person sees the monthly background");
+    ok(await page.evaluate(() => {
+      const seen = new Set();
+      for (let m = 0; m < 12; m++) { OM_ROSTER_THEME.show(m); seen.add(document.querySelector("#rTheme").innerHTML); }
+      OM_ROSTER_THEME.show();
+      return seen.size === 12 && !/undefined|NaN/.test([...seen].join(""));
+    }), "all twelve months draw, each one different");
+    // Small text on the page colour has to stay readable (WCAG AA, 4.5 to 1), light and dark phones
+    ok(await page.evaluate(() => {
+      const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0);
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+      return OM_ROSTER_THEME.THEMES.every(t => ratio("#5d6b64", t.page) >= 4.5 && ratio("#9aa8a1", t.dark) >= 4.5);
+    }), "text stays readable on every month's page colour");
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the background never makes the page scroll sideways");
+    await page.emulateMedia({ media: "print" });
+    ok(await page.isHidden("#rTheme") && await page.evaluate(() => getComputedStyle(document.body).backgroundImage === "none"), "the background is left out of the printed roster");
+    await page.emulateMedia({ media: "screen" });
     ok(errors.length === 0, "no script errors for view-only " + errors.join(" | "));
     await ctx.close();
+
+    const day = await newPage(browser, viewer);
+    await day.page.clock.install({ time: new Date(2027, 0, 31, 23, 50) });
+    await day.page.goto(base);
+    await day.page.waitForSelector("#rTheme svg");
+    const jan = await day.page.innerHTML("#rTheme");
+    await day.page.clock.setFixedTime(new Date(2027, 1, 1, 0, 5));
+    await day.page.click("#rNext");
+    ok(jan !== await day.page.innerHTML("#rTheme"), "the picture changes by itself when the month changes");
+    await day.ctx.close();
+
+    const both = await newPage(browser, viewer.replace('["roster"]', '["count","roster"]'));
+    await both.page.goto(base);
+    await both.page.waitForSelector("#appRoot:not([hidden])");
+    await both.page.click('.tabs button[data-tab="roster"]');
+    const on = await themed(both.page);
+    await both.page.click('.tabs button[data-tab="count"]');
+    ok(on && !(await themed(both.page)), "the background is only on the Roster tab");
+    await both.ctx.close();
+
+    const editor = await newPage(browser, owner);
+    await editor.page.goto(base);
+    await editor.page.waitForSelector("#appRoot:not([hidden])");
+    await editor.page.click('.tabs button[data-tab="roster"]');
+    await editor.page.waitForSelector("#rGrid select[data-key]");
+    ok(!(await themed(editor.page)), "people who can edit keep the normal look");
+    await editor.ctx.close();
 
     const counter = `window.OM_TEST_BACKEND=()=>OM_MOCK.make({role:"staff",tabs:["count"],name:"Counter"})`;
     const c2 = await newPage(browser, counter);

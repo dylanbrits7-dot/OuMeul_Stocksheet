@@ -478,8 +478,14 @@
   function renderDerived() { renderStatus(); renderSummary(); renderWarnings(); renderGrid(); renderCounts(); }
   function renderAll() {
     if (!started) return;
-    renderHead(); renderStatus(); renderActions(); renderSummary(); renderWarnings(); renderGrid(); renderCounts(); renderAvail(); renderNeeds(); renderWaiters();
+    theme(); renderHead(); renderStatus(); renderActions(); renderSummary(); renderWarnings(); renderGrid(); renderCounts(); renderAvail(); renderNeeds(); renderWaiters();
     ["avail", "need", "waiters"].forEach(k => { const d = $("#rp-" + k); if (d) d.open = !!open[k]; });
+  }
+
+  // The monthly background is only for view-only people, and only while the Roster tab is open.
+  function theme() {
+    const T = window.OM_ROSTER_THEME; if (!T) return;
+    if (started && !canWrite && !$("#view-roster").hidden) T.show(); else T.hide();
   }
 
   /* ---------- sharing ---------- */
@@ -604,5 +610,5 @@
   }
   function render() { if (started) renderAll(); }
 
-  window.OM_ROSTER = { init, render, _test: { addDays, dow, mondayOf, defaultWeek } };
+  window.OM_ROSTER = { init, render, theme, _test: { addDays, dow, mondayOf, defaultWeek } };
 })();

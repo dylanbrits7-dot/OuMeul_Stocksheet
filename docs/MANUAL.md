@@ -80,6 +80,8 @@ Open the **Roster** tab (the owner gives it to whoever plans the week in **Team*
 - **Excel** downloads the roster and the shift counts.
 - **Copy for WhatsApp** copies a text version to paste into the group.
 
+**Monthly background**: people with *View only* ticked see a picture behind the roster that changes by itself on the 1st of each month. Anyone who can edit keeps the plain look, and it is never printed. To change a month, edit its entry in `js/roster-theme.js`.
+
 **Without internet**: the app opens and the roster can be changed, balanced and printed with no signal. Changes are kept on the device and uploaded by themselves when the internet is back (the bar at the top of the roster says "Saved on this device" until then). Open the app once with internet on each phone first, so it can save itself. If two people change the same week while offline, the last one to reconnect wins, so plan one roster on one device.
 
 ## 7. Month end

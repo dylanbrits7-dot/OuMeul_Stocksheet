@@ -97,6 +97,8 @@
 
 <div id="offlineBar" class="offlinebar" role="status" hidden>You're offline. You can keep working: changes are kept on this device and sent when the internet is back.</div>
 
+<div id="rTheme" class="rtheme" aria-hidden="true" hidden></div>
+
 <main class="wrap">
   <div id="globalNote" hidden></div>
 
@@ -283,9 +285,9 @@
     <div class="tiles" id="rTiles"></div>
     <div class="flaglist" id="rWarn" hidden></div>
     <div class="tablewrap rgridwrap" id="rGrid"></div>
-    <p class="muted noprint" style="margin:0;font-size:.82rem">Pick a name in any spot. A name you pick by hand is locked, so Auto-balance leaves it alone (tap the padlock to lock or unlock). Names marked “· off” are off that day; names marked with a shift are already working that day.</p>
+    <p class="muted noprint rloose" style="margin:0;font-size:.82rem">Pick a name in any spot. A name you pick by hand is locked, so Auto-balance leaves it alone (tap the padlock to lock or unlock). Names marked “· off” are off that day; names marked with a shift are already working that day.</p>
 
-    <div style="display:grid;gap:8px">
+    <div class="rloose" style="display:grid;gap:8px">
       <h3 style="font-size:1.25rem">Shifts per waiter</h3>
       <div class="tablewrap" id="rCounts"></div>
       <p class="muted" style="margin:0;font-size:.82rem" id="rCountNote"></p>
@@ -596,6 +598,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="js/roster-engine.js"></script>
+<script src="js/roster-theme.js"></script>
 <script src="js/roster.js"></script>
 <script src="js/app.js"></script>
 <script src="js/admin.js"></script>

@@ -341,10 +341,35 @@ table.rneed input{width:58px;padding:6px 4px;text-align:center;border:1px solid 
 table.rwait td{vertical-align:middle}
 table.rwait input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 
+/* monthly background on the roster, view-only people (js/roster-theme.js) */
+.rtheme{position:relative;height:0;z-index:0}
+.rtheme::before,.rtheme svg{position:absolute;left:0;top:0;width:100%;height:172px}
+.rtheme::before{content:"";background:var(--rt-sky)}
+.rtheme .rt-edge{top:158px;height:15px}
+@media screen{
+  html.rthemed{--bg:var(--rt-page)}
+  html.rthemed body{background-image:var(--rt-pattern)}
+  .rthemed main.wrap{position:relative;z-index:1;padding-top:156px}
+  .rthemed #view-roster .shead,.rthemed #view-roster .rloose{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .rthemed #view-roster .rloose{min-width:0}
+  .rthemed #view-roster{padding-top:0}
+  .rthemed #globalNote{margin-bottom:16px}
+}
+@media screen and (min-width:900px){
+  .rtheme::before,.rtheme .rt-land{height:250px}
+  .rtheme .rt-edge{top:232px;height:19px}
+  .rthemed main.wrap{padding-top:234px}
+}
+@media screen and (prefers-color-scheme:dark){
+  html.rthemed:not([data-theme="light"]){--bg:var(--rt-dark)}
+  html:not([data-theme="light"]) .rtheme::before{background:var(--rt-night)}
+  html:not([data-theme="light"]) .rt-land{filter:brightness(.62) saturate(.85)}
+}
+
 @media print{
   @page{size:A4 landscape;margin:10mm}
   html,body{background:#fff!important;color:#000!important}
-  .top,.tabs,.offlinebar,.noprint,#globalNote,#toast,.toast,#rStatus,#rTiles,#rp-avail,#rp-need,#rp-waiters,.lock,.rweek,#view-roster .shead,.rpay,#rWarn,#rCountNote{display:none!important}
+  .top,.tabs,.offlinebar,.rtheme,.noprint,#globalNote,#toast,.toast,#rStatus,#rTiles,#rp-avail,#rp-need,#rp-waiters,.lock,.rweek,#view-roster .shead,.rpay,#rWarn,#rCountNote{display:none!important}
   main.wrap{max-width:none;padding:0}
   .print-only{display:block!important;font-size:1.3rem;margin:0 0 8px}
   section.view{padding-top:0;gap:10px}
