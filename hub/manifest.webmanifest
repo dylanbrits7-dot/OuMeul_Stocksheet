@@ -1,0 +1,13 @@
+{
+  "name": "Ou Meul",
+  "short_name": "Ou Meul",
+  "description": "Stock, orders, staff and waiters' roster for Ou Meul Pinelands. Keeps working without internet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121916",
+  "theme_color": "#121916",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
