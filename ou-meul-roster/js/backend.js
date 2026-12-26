@@ -19,6 +19,13 @@
     m.textContent = text;
     m.hidden = false;
   }
+  // Let people see the password they typed.
+  document.querySelectorAll("[data-show]").forEach(button => button.addEventListener("click", () => {
+    const input = document.getElementById(button.dataset.show), show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.textContent = show ? "Hide" : "Show";
+    button.setAttribute("aria-pressed", String(show));
+  }));
   const friendly = e => {
     const c = e && e.code || "";
     if (/user-not-found|wrong-password|invalid-credential|invalid-login/.test(c)) return "That email and password don't match. Try again or use Forgot password.";

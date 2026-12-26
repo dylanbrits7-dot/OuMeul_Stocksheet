@@ -8,8 +8,8 @@
 const CACHE = "ou-meul-hub-v1";
 const SCOPE = self.registration.scope;
 const OWN = [
-  "", "index.html", "css/app.css?v=24", "firebase-config.js",
-  "js/roster-engine.js", "js/shift-requests.js?v=2", "js/roster-theme.js", "js/roster.js?v=27", "js/app.js?v=20", "js/payroll.js?v=16", "js/dashboard.js?v=2", "js/weekly.js", "js/seating.js?v=5", "js/admin.js?v=18", "js/host-access.js", "js/backend.js?v=19", "js/offline.js", "js/gaap-grid.js", "js/gaap-photo.js?v=3",
+  "", "index.html", "css/app.css?v=25", "firebase-config.js",
+  "js/roster-engine.js", "js/shift-requests.js?v=2", "js/roster-theme.js", "js/roster.js?v=27", "js/app.js?v=20", "js/payroll.js?v=16", "js/dashboard.js?v=2", "js/weekly.js", "js/seating.js?v=5", "js/admin.js?v=18", "js/host-access.js", "js/backend.js?v=20", "js/offline.js", "js/gaap-grid.js", "js/gaap-photo.js?v=3",
   "manifest.webmanifest", "icons/icon.svg", "icons/pinelands-floor.svg"
 ].map(p => new URL(p, SCOPE).href);
 const REMOTE = [

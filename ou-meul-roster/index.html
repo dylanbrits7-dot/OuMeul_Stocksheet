@@ -13,7 +13,7 @@
 <title>Ou Meul</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css?v=24">
+<link rel="stylesheet" href="css/app.css?v=25">
 </head>
 <body>
 <div id="authScreen" class="authwrap" hidden>
@@ -25,7 +25,7 @@
     <form id="loginForm" autocomplete="on">
       <h2>Sign in</h2>
       <div class="field"><label for="liEmail">Email</label><input id="liEmail" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="liPass">Password</label><input id="liPass" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="liPass">Password</label><div class="passrow"><input id="liPass" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button class="showpass" type="button" data-show="liPass" aria-pressed="false">Show</button></div></div>
       <button class="btn primary" type="submit">Sign in</button>
       <div class="links">
         <button class="btn ghost" type="button" id="toSignup">Create an account</button>
@@ -38,7 +38,7 @@
       <p class="muted" style="margin:0;font-size:.9rem">After you sign up, the owner has to approve you and choose what you can see before you can use the app.</p>
       <div class="field"><label for="suName">Your name</label><input id="suName" autocomplete="name" required></div>
       <div class="field"><label for="suEmail">Email</label><input id="suEmail" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="suPass">Password (at least 8 characters)</label><input id="suPass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="suPass">Password (at least 8 characters)</label><div class="passrow"><input id="suPass" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="8" required><button class="showpass" type="button" data-show="suPass" aria-pressed="false">Show</button></div></div>
       <button class="btn primary" type="submit">Create account</button>
       <div class="links"><button class="btn ghost" type="button" data-back>Back to sign in</button></div>
     </form>
@@ -801,7 +801,7 @@
 <script src="js/seating.js?v=5"></script>
 <script src="js/admin.js?v=18"></script>
 <script src="js/host-access.js"></script>
-<script src="js/backend.js?v=19"></script>
+<script src="js/backend.js?v=20"></script>
 <script src="js/gaap-grid.js"></script>
 <script src="js/gaap-photo.js?v=3"></script>
 <script src="js/offline.js"></script>

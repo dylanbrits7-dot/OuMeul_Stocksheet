@@ -271,6 +271,9 @@ img{max-width:100%}
 .authcard .where{color:var(--muted);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;margin-top:-8px}
 .authcard form{display:grid;gap:12px}
 .authcard h2{font-size:1.25rem;text-transform:uppercase;letter-spacing:.04em}
+.passrow{position:relative}
+.passrow input{width:100%;padding-right:76px}
+.showpass{position:absolute;right:4px;top:0;bottom:0;margin:auto;height:44px;min-width:64px;border:0;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
 .authcard .links{display:flex;gap:8px;flex-wrap:wrap}
 .authcard code{font-family:var(--mono);font-size:.85em;background:var(--bg);padding:1px 5px;border-radius:4px}
 

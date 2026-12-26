@@ -99,6 +99,14 @@ server.listen(0, async () => {
   check(await p.inputValue("#payrollNormal") === "20" && await p.inputValue("#payrollSunday") === "30" && await p.inputValue("#payrollVacation") === "40", "payroll rates start from the saved pay settings");
   check(!p.errors.length, "no page errors for the owner " + p.errors.join("; "));
 
+  p = await open({ tabs: ["roster"], owner: false, seating: false });
+  await p.evaluate(() => { document.getElementById("appRoot").hidden = true; document.getElementById("authScreen").hidden = false; });
+  await p.fill("#liPass", "made-up-password"); await p.click('[data-show="liPass"]');
+  check(await p.getAttribute("#liPass", "type") === "text" && await p.inputValue("#liPass") === "made-up-password" && await fits(p), "Show reveals the typed password");
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  await p.click('[data-show="liPass"]');
+  check(await p.getAttribute("#liPass", "type") === "password", "Hide covers it again");
+
   await browser.close(); server.close();
   console.log(failed ? failed + " failed" : "all passed"); process.exit(failed ? 1 : 0);
 });
