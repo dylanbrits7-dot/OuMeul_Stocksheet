@@ -1,12 +1,12 @@
-/* The staff hub in hub/, with made-up names and no live connection. Run: node tests/hub.test.js */
+/* The staff hub in ou-meul-roster/, with made-up names and no live connection. Run: node tests/hub.test.js */
 const { chromium } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path");
-const root = path.join(__dirname, "..", "hub");
+const root = path.join(__dirname, "..");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) failed++; };
 
 const server = http.createServer((q, r) => {
-  const f = path.join(root, q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0]);
+  const f = path.join(root, q.url.split("?")[0].replace(/\/$/, "/index.html"));
   if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "content-type": types[path.extname(f)] || "text/plain" }); r.end(fs.readFileSync(f));
 });
@@ -52,7 +52,7 @@ function mock({ tabs, owner, seating }) {
 }
 
 server.listen(0, async () => {
-  const browser = await chromium.launch(), url = "http://127.0.0.1:" + server.address().port + "/";
+  const browser = await chromium.launch(), url = "http://127.0.0.1:" + server.address().port + "/ou-meul-roster/";
   async function open(user, query = "", width = 390) {
     const page = await (await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: "block" })).newPage();
     page.errors = []; page.on("pageerror", e => page.errors.push(e.message));
@@ -82,6 +82,9 @@ server.listen(0, async () => {
 
   p = await open({ tabs: ["roster"], owner: false, seating: false }, "?rosterWeek=2026-11-30");
   check(await p.inputValue("#sharedWeekPicker") === "2026-11-30" && (await shifts(p)).length > 0, "a ?rosterWeek= link opens that week");
+
+  p = await open({ tabs: ["roster"], owner: false, seating: false }, "../hub/?rosterWeek=2026-11-30");
+  check(new URL(p.url()).pathname === "/ou-meul-roster/" && await p.inputValue("#sharedWeekPicker") === "2026-11-30", "the earlier hub/ address forwards and keeps the week");
 
   p = await open({ tabs: ["roster", "seating"], owner: false, seating: true });
   check((await shifts(p)).length > 0 && await themed(p), "staff with the seating map see the roster with the background");
