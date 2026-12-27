@@ -27,6 +27,9 @@ window.OM_MANAGERS = function (backend) {
     finally { clearTimeout(slow); }
   }
   const list = lines => lines.length ? `<ul class="lines">${lines.map(l => `<li><b>${l.q == null ? "?" : esc(l.q)}</b><span>${esc(l.unit)}</span>${esc(l.name)}</li>`).join("")}</ul>` : `<p class="muted">No items recorded yet.</p>`;
+  // The first version only knew "daily".
+  const fixedDays = o => Array.isArray(o.days) ? MON.filter(d => o.days.includes(d)) : o.daily ? MON : [];
+  const orderDays = days => days.length === 7 ? "Ordered every day" : days.length === 6 ? "Ordered every day except " + DAYS[MON.find(d => !days.includes(d))] : "Ordered every " + days.map(d => DAYS[d]).join(", ").replace(/, (?=\w+$)/, " and ");
   const VIA = { whatsapp: "WhatsApp", email: "Email", phone: "Phone" };
   const w = html => user.canWrite ? html : "";
 
@@ -34,13 +37,13 @@ window.OM_MANAGERS = function (backend) {
 
   /* ---- screens ---- */
   function viewToday() {
-    const t = E.today(orders, today(), suppliers.filter(s => s.daily).map(s => s.name)), note = notes[0], first = orders.length ? orders.reduce((a, o) => o.date < a ? o.date : a, today()) : null;
+    const t = E.today(orders, today(), suppliers.filter(s => s.days.length)), note = notes[0], first = orders.length ? orders.reduce((a, o) => o.date < a ? o.date : a, today()) : null;
     const coming = orders.filter(o => o.deliver && !o.arrived && o.deliver <= today()).sort((a, b) => a.deliver < b.deliver ? -1 : 1);
     suggestions = [...t.missed, ...t.due];
     const seen = first ? Math.round((new Date(today()) - new Date(first)) / 864e5) : 0;
     const card = (s, i) => {
       const phone = findSupplier(s.supplier)?.via === "phone";
-      const why = s.why === "daily" ? `Ordered every morning${s.last ? ", last logged " + soon(s.last) : ", nothing logged yet"}`
+      const why = s.why === "daily" ? `${orderDays(findSupplier(s.supplier).days)}${s.last ? ", last logged " + soon(s.last) : ", nothing logged yet"}`
         : s.why === "missed" ? `Usually ordered on ${DAYS[E.weekday(s.day)]}, but nothing was logged`
         : s.why === "gap" ? `Usually every ${s.every} days, last ordered ${soon(s.last)}`
           : s.sure ? `Ordered on ${s.hits} of the last ${s.chances} ${DAYS[E.weekday(today())]}s` : "Seen once so far, so please check";
@@ -159,7 +162,7 @@ window.OM_MANAGERS = function (backend) {
       ${s ? "" : `<label>Supplier name<input id="sName" maxlength="100"></label>`}
       <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option><option value="phone"${s?.via === "phone" ? " selected" : ""}>Phone</option></select></label>
       <label>Phone number or email address (leave empty for a WhatsApp group)<input id="sContact" maxlength="200" value="${esc(s?.contact || "")}"></label>
-      <label class="check"><input id="sDaily" type="checkbox"${s?.daily ? " checked" : ""}> Ordered every morning</label>
+      <div><span class="lab">Always ordered on (leave empty if the days change)</span><div class="days">${MON.map(d => `<label class="check"><input name="sDay" value="${d}" type="checkbox"${s?.days.includes(d) ? " checked" : ""}> ${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
       <label>For email orders: send from (optional)<input id="sFrom" maxlength="200" value="${esc(s?.from || "")}"></label>
       <label>Account number (optional)<input id="sAccount" maxlength="60" value="${esc(s?.account || "")}"></label>
       <label>Delivery days, cut-off time and other tips (optional)<input id="sInfo" maxlength="300" placeholder="Delivers Monday and Friday. Order before 13:00." value="${esc(s?.info || "")}"></label>
@@ -171,7 +174,7 @@ window.OM_MANAGERS = function (backend) {
       if (contact && via !== "email" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
       const seen = new Set(), template = $("#sItems").value.split("\n").map(x => { const [n, u] = x.split("|"); return { name: n.trim(), unit: (u || "").trim() }; }).filter(l => l.name && !seen.has(E.key(l.name)) && seen.add(E.key(l.name)));
       dlg.close();
-      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), from: $("#sFrom").value.trim(), daily: $("#sDaily").checked, template }, { merge: true }), "Supplier saved.");
+      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), from: $("#sFrom").value.trim(), days: [...document.querySelectorAll("[name=sDay]:checked")].map(x => Number(x.value)), template }, { merge: true }), "Supplier saved.");
     });
   }
   // Loads suppliers and past orders from a file. Loading twice is safe: nothing that is already here is changed.
@@ -187,7 +190,7 @@ window.OM_MANAGERS = function (backend) {
       const logged = new Set(orders.filter(o => o.source === "manual").map(o => E.key(o.supplier) + o.date)), addLogs = logs.filter(x => !have.has(x.id) && !logged.has(E.key(x.supplier) + x.date));
       dlg.close();
       const work = [
-        ...addSups.map(x => db.doc("orderSheets/" + (findSupplier(x.name)?.id || "supplier-" + encodeURIComponent(E.key(x.name)))).set({ name: findSupplier(x.name)?.name || str(x.name, 100).trim(), via: VIA[x.via] ? x.via : "whatsapp", contact: str(x.contact, 200), account: str(x.account, 60), info: str(x.info, 300), from: str(x.from, 200), daily: !!x.daily, template: (x.template || []).map(l => ({ name: str(l.name, 120), unit: str(l.unit, 20) })) }, { merge: true })),
+        ...addSups.map(x => db.doc("orderSheets/" + (findSupplier(x.name)?.id || "supplier-" + encodeURIComponent(E.key(x.name)))).set({ name: findSupplier(x.name)?.name || str(x.name, 100).trim(), via: VIA[x.via] ? x.via : "whatsapp", contact: str(x.contact, 200), account: str(x.account, 60), info: str(x.info, 300), from: str(x.from, 200), days: fixedDays(x), template: (x.template || []).map(l => ({ name: str(l.name, 120), unit: str(l.unit, 20) })) }, { merge: true })),
         ...addLogs.map(x => db.doc("orderLog/" + x.id).set({ supplier: str(x.supplier, 100), name: str(x.supplier, 100), date: x.date, at: x.at, by: "", byName: str(x.byName, 100), source: x.source === "sheet" ? "sheet" : "whatsapp", lines: x.lines.map(l => ({ name: str(l.name, 120), unit: str(l.unit, 20), q: typeof l.q === "number" ? l.q : null })), note: str(x.note, 300), deliver: str(x.deliver, 10), arrived: true }))];
       await save(Promise.all(work), `Added ${addSups.length} supplier${addSups.length === 1 ? "" : "s"} and ${addLogs.length} order${addLogs.length === 1 ? "" : "s"}.`);
     });
@@ -239,7 +242,7 @@ window.OM_MANAGERS = function (backend) {
       const o = d.data(), k = E.key(o.name); if (!k) return;
       // Sheets from the older hub keep their items in "lines", with the pack size.
       const items = (o.template || o.lines || []).map(l => ({ name: String(l.name || ""), unit: String(l.unit ?? l.size ?? "") })).filter(l => l.name);
-      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", daily: !!o.daily, own: !!o.template, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
+      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", days: fixedDays(o), own: !!o.template, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
       if (!by.has(k) || items.length > by.get(k).items.length) by.set(k, it);
     });
     suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); const first = !ready.suppliers; ready.suppliers = true; if (first || tab === "suppliers" || tab === "today") draw();
