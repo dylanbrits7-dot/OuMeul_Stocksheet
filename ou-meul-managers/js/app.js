@@ -30,7 +30,10 @@ window.OM_MANAGERS = function (backend) {
   // The first version only knew "daily".
   const fixedDays = o => Array.isArray(o.days) ? MON.filter(d => o.days.includes(d)) : o.daily ? MON : [];
   const orderDays = days => days.length === 7 ? "Ordered every day" : days.length === 6 ? "Ordered every day except " + DAYS[MON.find(d => !days.includes(d))] : "Ordered every " + days.map(d => DAYS[d]).join(", ").replace(/, (?=\w+$)/, " and ");
-  const VIA = { whatsapp: "WhatsApp", email: "Email", phone: "Phone" };
+  const VIA = { whatsapp: "WhatsApp", email: "Email", phone: "Phone", site: "Their own website" };
+  // Suppliers with their own ordering website only need a reminder and a tick, not a message.
+  const isSite = name => findSupplier(name)?.via === "site";
+  const siteLink = name => { const c = findSupplier(name)?.contact || ""; return /^https?:\/\//.test(c) ? `<a class="btn" href="${esc(c)}" target="_blank" rel="noopener">Open their website</a>` : ""; };
   const w = html => user.canWrite ? html : "";
 
   const info = name => { const t = findSupplier(name)?.info; return t ? `<p class="info">${esc(t)}</p>` : ""; };
@@ -42,14 +45,14 @@ window.OM_MANAGERS = function (backend) {
     suggestions = [...t.missed, ...t.due];
     const seen = first ? Math.round((new Date(today()) - new Date(first)) / 864e5) : 0;
     const card = (s, i) => {
-      const phone = findSupplier(s.supplier)?.via === "phone";
+      const phone = findSupplier(s.supplier)?.via === "phone", site = isSite(s.supplier);
       const why = s.why === "daily" ? `${orderDays(findSupplier(s.supplier).days)}${s.last ? ", last logged " + soon(s.last) : ", nothing logged yet"}`
         : s.why === "missed" ? `Usually ordered on ${DAYS[E.weekday(s.day)]}, but nothing was logged`
         : s.why === "gap" ? `Usually every ${s.every} days, last ordered ${soon(s.last)}`
           : s.sure ? `Ordered on ${s.hits} of the last ${s.chances} ${DAYS[E.weekday(today())]}s` : "Seen once so far, so please check";
       return `<article class="card ${s.why === "missed" ? "late" : ""}"><header><h3>${esc(s.supplier)}</h3>${s.time != null ? `<span class="time">usually by ${mins(s.time)}</span>` : ""}</header>
-        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>${s.why === "daily" ? "Fill in what you order today." : "The items differ each time. Pick them from the template."}</p>`}
-        <footer>${w(`<button class="btn primary" data-act="log" data-i="${i}">${phone ? "Log this phone order" : "Write this order"}</button>`)}</footer></article>`;
+        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>${site ? "Order on their own website, then tick it off here." : s.why === "daily" ? "Fill in what you order today." : "The items differ each time. Pick them from the template."}</p>`}
+        <footer>${site ? w(`<button class="btn primary" data-act="ticked" data-name="${esc(s.supplier)}">I've ordered</button>`) + siteLink(s.supplier) : w(`<button class="btn primary" data-act="log" data-i="${i}">${phone ? "Log this phone order" : "Write this order"}</button>`)}</footer></article>`;
     };
     return `${seen < 14 ? `<p class="note">${first ? `Learning since ${esc(nice(first))}: ${seen} of 14 days. ` : "Nothing logged yet. "}Suggestions get better as every order is logged.</p>` : ""}
       ${note ? `<section class="hand"><h2>From ${esc(note.byName)}, ${esc(note.shift.toLowerCase())} shift</h2><p class="muted">${esc(near(note.date))} at ${clock(note.at)}</p>${noteBody(note)}${readLine(note)}</section>` : ""}
@@ -75,8 +78,8 @@ window.OM_MANAGERS = function (backend) {
       : `<p class="empty">${orders.length ? "No orders match." : "No orders logged yet."}</p>`;
   }
   const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button><button class="btn" data-act="load">Load a file</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${VIA[s.via] || "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
-      ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${info(s.name)}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
-      ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">${s.via === "phone" ? "Log a phone order" : "Write an order"}</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
+      ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${info(s.name)}${s.via === "site" ? siteLink(s.name) : ""}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
+      ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">${s.via === "site" ? "Log an order" : s.via === "phone" ? "Log a phone order" : "Write an order"}</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
   const viewOrders = () => `<div class="bar">${w(`<button class="btn primary" data-act="add">Write an order</button>`)}<input id="find" type="search" placeholder="Find a supplier or item" aria-label="Find a supplier or item" value="${esc(search)}"></div><div class="rows" id="orderRows">${orderRows()}</div>`;
   function viewWeek() {
     const s = E.learn(orders, today());
@@ -145,23 +148,23 @@ window.OM_MANAGERS = function (backend) {
       <label>Note to the supplier (optional)<input id="fNote" maxlength="300" value="${esc(o.note || "")}"></label>`, e => {
       const keep = lines.filter(l => l.name.trim() && !(l.tpl && (l.q == null || l.q === ""))).map(l => ({ name: l.name.trim(), unit: (l.unit || "").trim(), q: l.q === "" || l.q == null ? null : Number(String(l.q).replace(",", ".")) }));
       if (!$("#fSup").value.trim()) return formError("Fill in the supplier.");
-      if (!keep.length) return formError("Fill in an amount for at least one item.");
+      if (!keep.length && !isSite($("#fSup").value)) return formError("Fill in an amount for at least one item.");
       if (keep.some(l => l.q != null && !(l.q > 0))) return formError("Amounts must be numbers above 0.");
       if (!$("#fDate").value || !$("#fTime").value) return formError("Fill in the date and time.");
       const date = $("#fDate").value, sup = $("#fSup").value.trim().replace(/\s+/g, " "), supplier = names.find(n => E.key(n) === E.key(sup)) || sup;
       const rec = { supplier, name: supplier, date, at: new Date(date + "T" + $("#fTime").value).getTime(), lines: keep, deliver: $("#fDel").value, note: $("#fNote").value.trim() };
-      return !old && e.submitter?.id === "write" ? draftForm(rec) : logOrder(rec, old, o.source);
+      return !old && e.submitter?.id === "write" && !isSite(supplier) ? draftForm(rec) : logOrder(rec, old, o.source);
     }, old ? "" : `<button class="btn primary" type="submit" id="write"></button><button class="btn" type="submit" id="justLog"></button>`);
     // A phone order is usually logged straight away, so that button comes first.
-    const buttons = () => { if (old) return; const call = findSupplier($("#fSup").value)?.via === "phone", a = $("#write"), b = $("#justLog"); a.textContent = call ? "Show a list to read out" : "Write the message"; b.textContent = call ? "I've phoned it in, log it" : "Already sent, just log it"; a.classList.toggle("primary", !call); b.classList.toggle("primary", call); (call ? b : a).after(call ? a : b); };
+    const buttons = () => { if (old) return; const site = isSite($("#fSup").value), call = site || findSupplier($("#fSup").value)?.via === "phone", a = $("#write"), b = $("#justLog"); a.hidden = site; a.textContent = call ? "Show a list to read out" : "Write the message"; b.textContent = site ? "I've ordered, log it" : call ? "I've phoned it in, log it" : "Already sent, just log it"; a.classList.toggle("primary", !call); b.classList.toggle("primary", call); (call ? b : a).after(call ? a : b); };
     buttons(); drawLines();
     $("#fSup").onchange = e => { buttons(); if (!old) { lines = withTemplate(e.target.value, lines.filter(l => !l.tpl || l.q)); if (!lines.length) lines.push({ q: null, unit: "", name: "" }); drawLines(); } };
   }
   function supplierForm(s) {
     openForm(s ? "Change " + esc(s.name) : "Add a supplier", `
       ${s ? "" : `<label>Supplier name<input id="sName" maxlength="100"></label>`}
-      <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option><option value="phone"${s?.via === "phone" ? " selected" : ""}>Phone</option></select></label>
-      <label>Phone number or email address (leave empty for a WhatsApp group)<input id="sContact" maxlength="200" value="${esc(s?.contact || "")}"></label>
+      <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option><option value="phone"${s?.via === "phone" ? " selected" : ""}>Phone</option><option value="site"${s?.via === "site" ? " selected" : ""}>Their own website</option></select></label>
+      <label>Phone number, email address or website link (leave empty for a WhatsApp group)<input id="sContact" maxlength="200" value="${esc(s?.contact || "")}"></label>
       <div><span class="lab">Always ordered on (leave empty if the days change)</span><div class="days">${MON.map(d => `<label class="check"><input name="sDay" value="${d}" type="checkbox"${s?.days.includes(d) ? " checked" : ""}> ${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
       <label>For email orders: send from (optional)<input id="sFrom" maxlength="200" value="${esc(s?.from || "")}"></label>
       <label>Account number (optional)<input id="sAccount" maxlength="60" value="${esc(s?.account || "")}"></label>
@@ -171,7 +174,8 @@ window.OM_MANAGERS = function (backend) {
       if (!name) return formError("Fill in the supplier name.");
       if (!s && findSupplier(name)) return formError("That supplier is already on the list.");
       if (contact && via === "email" && !/^\S+@\S+\.\S+$/.test(contact)) return formError("That email address doesn't look right.");
-      if (contact && via !== "email" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
+      if (contact && via === "site" && !/^https?:\/\/\S+$/.test(contact)) return formError("Start the website link with https://");
+      if (contact && via !== "email" && via !== "site" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
       const seen = new Set(), template = $("#sItems").value.split("\n").map(x => { const [n, u] = x.split("|"); return { name: n.trim(), unit: (u || "").trim() }; }).filter(l => l.name && !seen.has(E.key(l.name)) && seen.add(E.key(l.name)));
       dlg.close();
       await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), from: $("#sFrom").value.trim(), days: [...document.querySelectorAll("[name=sDay]:checked")].map(x => Number(x.value)), template }, { merge: true }), "Supplier saved.");
@@ -207,6 +211,7 @@ window.OM_MANAGERS = function (backend) {
 
   const acts = {
     log: b => { const s = suggestions[b.dataset.i]; orderForm({ supplier: s.supplier, lines: s.items }); },
+    ticked: b => { b.disabled = true; logOrder({ supplier: b.dataset.name, name: b.dataset.name, date: today(), at: Date.now(), lines: [], deliver: "", note: "" }); },
     copy: async () => { try { await navigator.clipboard.writeText($("#dText").value); toast("Copied."); } catch (e) { $("#dText").select(); toast("Couldn't copy. The text is selected, so copy it yourself."); } },
     load: loadForm, newsup: () => supplierForm(), editsup: b => supplierForm(suppliers.find(x => x.id === b.dataset.id)),
     ordersup: b => orderForm({ supplier: suppliers.find(x => x.id === b.dataset.id).name }),
