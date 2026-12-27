@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ou Meul managers</title>
+<link rel="icon" href="../ou-meul-roster/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="gate">
+  <h1>Ou Meul managers</h1>
+  <p id="gateText">Loading…</p>
+  <form id="login" hidden>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="pass" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+  <button class="btn" id="gateOut" hidden>Sign out</button>
+</main>
+<div id="app" hidden>
+  <header class="top"><div class="wrap">
+    <div class="brand"><strong>Ou Meul managers</strong><span><span id="who"></span> <button id="out">Sign out</button></span></div>
+    <h1 id="title"></h1>
+    <nav aria-label="Sections"><button data-tab="today">Today</button><button data-tab="handover">Handover</button><button data-tab="orders">Orders</button><button data-tab="suppliers">Suppliers</button><button data-tab="week">Usual week</button></nav>
+  </div></header>
+  <main class="wrap" id="view"></main>
+</div>
+<dialog id="dialog"><form id="form" novalidate></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+<script src="js/backend.js"></script>
+</body>
+</html>
