@@ -34,17 +34,19 @@ window.OM_MANAGERS = function (backend) {
 
   /* ---- screens ---- */
   function viewToday() {
-    const t = E.today(orders, today()), note = notes[0], first = orders.length ? orders.reduce((a, o) => o.date < a ? o.date : a, today()) : null;
+    const t = E.today(orders, today(), suppliers.filter(s => s.daily).map(s => s.name)), note = notes[0], first = orders.length ? orders.reduce((a, o) => o.date < a ? o.date : a, today()) : null;
     const coming = orders.filter(o => o.deliver && !o.arrived && o.deliver <= today()).sort((a, b) => a.deliver < b.deliver ? -1 : 1);
     suggestions = [...t.missed, ...t.due];
     const seen = first ? Math.round((new Date(today()) - new Date(first)) / 864e5) : 0;
     const card = (s, i) => {
-      const why = s.why === "missed" ? `Usually ordered on ${DAYS[E.weekday(s.day)]}, but nothing was logged`
+      const phone = findSupplier(s.supplier)?.via === "phone";
+      const why = s.why === "daily" ? `Ordered every morning${s.last ? ", last logged " + soon(s.last) : ", nothing logged yet"}`
+        : s.why === "missed" ? `Usually ordered on ${DAYS[E.weekday(s.day)]}, but nothing was logged`
         : s.why === "gap" ? `Usually every ${s.every} days, last ordered ${soon(s.last)}`
           : s.sure ? `Ordered on ${s.hits} of the last ${s.chances} ${DAYS[E.weekday(today())]}s` : "Seen once so far, so please check";
       return `<article class="card ${s.why === "missed" ? "late" : ""}"><header><h3>${esc(s.supplier)}</h3>${s.time != null ? `<span class="time">usually by ${mins(s.time)}</span>` : ""}</header>
-        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>The items differ each time. Pick them from the template.</p>`}
-        <footer>${w(`<button class="btn primary" data-act="log" data-i="${i}">Write this order</button>`)}</footer></article>`;
+        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>${s.why === "daily" ? "Fill in what you order today." : "The items differ each time. Pick them from the template."}</p>`}
+        <footer>${w(`<button class="btn primary" data-act="log" data-i="${i}">${phone ? "Log this phone order" : "Write this order"}</button>`)}</footer></article>`;
     };
     return `${seen < 14 ? `<p class="note">${first ? `Learning since ${esc(nice(first))}: ${seen} of 14 days. ` : "Nothing logged yet. "}Suggestions get better as every order is logged.</p>` : ""}
       ${note ? `<section class="hand"><h2>From ${esc(note.byName)}, ${esc(note.shift.toLowerCase())} shift</h2><p class="muted">${esc(near(note.date))} at ${clock(note.at)}</p>${noteBody(note)}${readLine(note)}</section>` : ""}
@@ -71,7 +73,7 @@ window.OM_MANAGERS = function (backend) {
   }
   const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${VIA[s.via] || "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
       ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${info(s.name)}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
-      ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">Write an order</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
+      ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">${s.via === "phone" ? "Log a phone order" : "Write an order"}</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
   const viewOrders = () => `<div class="bar">${w(`<button class="btn primary" data-act="add">Write an order</button>`)}<input id="find" type="search" placeholder="Find a supplier or item" aria-label="Find a supplier or item" value="${esc(search)}"></div><div class="rows" id="orderRows">${orderRows()}</div>`;
   function viewWeek() {
     const s = E.learn(orders, today());
@@ -122,7 +124,7 @@ window.OM_MANAGERS = function (backend) {
     $("#form").innerHTML = `<h2>${call ? "Phone" : email ? "Email to" : "WhatsApp to"} ${esc(rec.supplier)}</h2><p class="muted">${call ? "Call the supplier and read out this order." : "Check the message and send it yourself. Nothing is sent from here."}</p>${info(rec.supplier)}
       ${email ? `<label>Subject<input id="dSubject" value="Order for Ou Meul Pinelands, ${esc(nice(rec.date))}"></label>` : ""}<label>Message<textarea id="dText" rows="12">${esc(message(rec))}</textarea></label>
       <footer><a class="btn" id="dOpen" target="_blank" rel="noopener">${call ? "Call" + (s.contact ? " " + esc(s.contact) : "") : email ? "Open in email" : "Open in WhatsApp"}</a><button class="btn" type="button" data-act="copy">Copy message</button></footer>
-      ${email && !s.contact ? `<p class="muted">No email address is saved for this supplier, so fill it in yourself.</p>` : !email && !call ? `<p class="muted">${phone ? "Opens the chat with " + esc(s.contact) + "." : "WhatsApp asks which chat or group to use."}</p>` : ""}
+      ${email && s.from ? `<p class="info">Send it from ${esc(s.from)}.</p>` : ""}${email && !s.contact ? `<p class="muted">No email address is saved for this supplier, so fill it in yourself.</p>` : !email && !call ? `<p class="muted">${phone ? "Opens the chat with " + esc(s.contact) + "." : "WhatsApp asks which chat or group to use."}</p>` : ""}
       <footer><button class="btn primary" type="submit">I've ${call ? "called" : "sent it"}, log the order</button><button class="btn" type="button" data-act="close">Cancel</button></footer>`;
     const link = () => { const t = encodeURIComponent($("#dText").value); $("#dOpen").href = call ? `tel:${String(s.contact || "").replace(/[^\d+]/g, "")}` : email ? `mailto:${encodeURIComponent(s.contact || "").replace(/%40/g, "@")}?subject=${encodeURIComponent($("#dSubject").value)}&body=${t.replace(/%0A/g, "%0D%0A")}` : `https://wa.me/${phone}?text=${t}`; };
     link(); $("#form").oninput = link; dlg.scrollTop = 0;
@@ -145,16 +147,20 @@ window.OM_MANAGERS = function (backend) {
       if (!$("#fDate").value || !$("#fTime").value) return formError("Fill in the date and time.");
       const date = $("#fDate").value, sup = $("#fSup").value.trim().replace(/\s+/g, " "), supplier = names.find(n => E.key(n) === E.key(sup)) || sup;
       const rec = { supplier, name: supplier, date, at: new Date(date + "T" + $("#fTime").value).getTime(), lines: keep, deliver: $("#fDel").value, note: $("#fNote").value.trim() };
-      return !old && e.submitter?.id !== "justLog" ? draftForm(rec) : logOrder(rec, old, o.source);
-    }, old ? "" : `<button class="btn primary" type="submit">Write the message</button><button class="btn" type="submit" id="justLog">Already sent, just log it</button>`);
-    drawLines();
-    $("#fSup").onchange = e => { if (!old) { lines = withTemplate(e.target.value, lines.filter(l => !l.tpl || l.q)); if (!lines.length) lines.push({ q: null, unit: "", name: "" }); drawLines(); } };
+      return !old && e.submitter?.id === "write" ? draftForm(rec) : logOrder(rec, old, o.source);
+    }, old ? "" : `<button class="btn primary" type="submit" id="write"></button><button class="btn" type="submit" id="justLog"></button>`);
+    // A phone order is usually logged straight away, so that button comes first.
+    const buttons = () => { if (old) return; const call = findSupplier($("#fSup").value)?.via === "phone", a = $("#write"), b = $("#justLog"); a.textContent = call ? "Show a list to read out" : "Write the message"; b.textContent = call ? "I've phoned it in, log it" : "Already sent, just log it"; a.classList.toggle("primary", !call); b.classList.toggle("primary", call); (call ? b : a).after(call ? a : b); };
+    buttons(); drawLines();
+    $("#fSup").onchange = e => { buttons(); if (!old) { lines = withTemplate(e.target.value, lines.filter(l => !l.tpl || l.q)); if (!lines.length) lines.push({ q: null, unit: "", name: "" }); drawLines(); } };
   }
   function supplierForm(s) {
     openForm(s ? "Change " + esc(s.name) : "Add a supplier", `
       ${s ? "" : `<label>Supplier name<input id="sName" maxlength="100"></label>`}
       <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option><option value="phone"${s?.via === "phone" ? " selected" : ""}>Phone</option></select></label>
       <label>Phone number or email address (leave empty for a WhatsApp group)<input id="sContact" maxlength="200" value="${esc(s?.contact || "")}"></label>
+      <label class="check"><input id="sDaily" type="checkbox"${s?.daily ? " checked" : ""}> Ordered every morning</label>
+      <label>For email orders: send from (optional)<input id="sFrom" maxlength="200" value="${esc(s?.from || "")}"></label>
       <label>Account number (optional)<input id="sAccount" maxlength="60" value="${esc(s?.account || "")}"></label>
       <label>Delivery days, cut-off time and other tips (optional)<input id="sInfo" maxlength="300" placeholder="Delivers Monday and Friday. Order before 13:00." value="${esc(s?.info || "")}"></label>
       <label>Order template: one item per line, with the unit after a |<textarea id="sItems" rows="12" placeholder="Tomatoes | kg&#10;Avocado | box&#10;Milk 2L">${esc((s?.items || []).map(l => l.name + (l.unit ? " | " + l.unit : "")).join("\n"))}</textarea></label>`, async () => {
@@ -165,7 +171,7 @@ window.OM_MANAGERS = function (backend) {
       if (contact && via !== "email" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
       const seen = new Set(), template = $("#sItems").value.split("\n").map(x => { const [n, u] = x.split("|"); return { name: n.trim(), unit: (u || "").trim() }; }).filter(l => l.name && !seen.has(E.key(l.name)) && seen.add(E.key(l.name)));
       dlg.close();
-      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), template }, { merge: true }), "Supplier saved.");
+      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), from: $("#sFrom").value.trim(), daily: $("#sDaily").checked, template }, { merge: true }), "Supplier saved.");
     });
   }
   const noteForm = () => openForm("Handover to the next shift", `
@@ -215,7 +221,7 @@ window.OM_MANAGERS = function (backend) {
       const o = d.data(), k = E.key(o.name); if (!k) return;
       // Sheets from the older hub keep their items in "lines", with the pack size.
       const items = (o.template || o.lines || []).map(l => ({ name: String(l.name || ""), unit: String(l.unit ?? l.size ?? "") })).filter(l => l.name);
-      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
+      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", daily: !!o.daily, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
       if (!by.has(k) || items.length > by.get(k).items.length) by.set(k, it);
     });
     suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); ready.suppliers = true; if (tab === "suppliers" || tab === "today") draw();

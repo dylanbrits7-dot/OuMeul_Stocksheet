@@ -73,10 +73,16 @@
   }
 
   // What to order today, what was usually ordered in the last three days but wasn't, and what is already done.
-  function today(orders, date) {
-    const due = [], missed = [], done = [];
-    learn(orders, date).forEach(s => {
+  // daily: names of suppliers ordered from every morning. They stay on the list until today's order is logged.
+  function today(orders, date, daily) {
+    const due = [], missed = [], done = [], known = learn(orders, date), every = new Set((daily || []).map(key));
+    (daily || []).forEach(name => {
+      const s = known.find(x => x.key === key(name));
+      if (!s?.ordered) due.push({ supplier: name, sure: true, why: "daily", last: s?.last || null, time: null, items: s && num(date) - num(s.last) <= WINDOW ? s.usual : [] });
+    });
+    known.forEach(s => {
       if (s.ordered) { done.push(s); return; }
+      if (every.has(s.key)) return;
       const p = s.plan[weekday(date)];
       if (p) { due.push({ supplier: s.name, sure: p.sure, why: "weekday", hits: p.hits, chances: p.chances, time: p.time, items: p.items }); return; }
       if (s.every && s.last && num(date) - num(s.last) >= s.every && num(date) - num(s.last) < s.every * 3) { due.push({ supplier: s.name, sure: s.count > 3, why: "gap", every: s.every, last: s.last, time: null, items: s.usual }); return; }
@@ -86,7 +92,7 @@
         if (q && q.sure) { missed.push({ supplier: s.name, day: d, items: q.items, time: null, sure: true, why: "missed" }); break; }
       }
     });
-    const t = x => x.time == null ? 1440 : x.time;
+    const t = x => x.why === "daily" ? -1 : x.time == null ? 1440 : x.time;
     due.sort((a, b) => b.sure - a.sure || t(a) - t(b) || a.supplier.localeCompare(b.supplier));
     return { due, missed, done };
   }
