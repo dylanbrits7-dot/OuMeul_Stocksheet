@@ -15,7 +15,7 @@ window.OM_MANAGERS = function (backend) {
   const mins = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.round(m % 60)).padStart(2, "0");
   const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   let orders = [], notes = [], suppliers = [], ready = { orders: false, notes: false, suppliers: false }, tab = location.hash.slice(1), search = "", suggestions = [];
-  if (!["today", "handover", "orders", "suppliers", "week"].includes(tab)) tab = "today";
+  if (!["today", "hub", "handover", "orders", "suppliers", "week"].includes(tab)) tab = "today";
 
   let toastTimer;
   function toast(t) { $("#toast").textContent = t; $("#toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("#toast").hidden = true; }, 4000); }
@@ -88,9 +88,14 @@ window.OM_MANAGERS = function (backend) {
       <div class="scroll"><table class="week"><thead><tr><th>Supplier</th>${MON.map(d => `<th${d === now().getDay() ? ' class="now"' : ""}>${DAYS[d].slice(0, 3)}</th>`).join("")}</tr></thead><tbody>${s.map(x => `<tr><th>${esc(x.name)}${x.every ? `<small>about every ${x.every} days</small>` : ""}</th>${MON.map(d => { const p = x.plan[d]; return `<td>${p ? `<span class="dot ${p.sure ? "sure" : ""}" title="${p.hits} of ${p.chances}">${p.time != null ? mins(p.time) : "yes"}</span>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
       ${s.map(x => `<details class="r"><summary><b>${esc(x.name)}</b><span class="muted">${x.count} order day${x.count === 1 ? "" : "s"} logged</span></summary>${MON.filter(d => x.plan[d]).map(d => `<h3>${DAYS[d]}</h3>${list(x.plan[d].items)}`).join("") || list(x.usual)}</details>`).join("")}`;
   }
+  // The staff hub is on the same site with the same accounts, so it opens signed in. It opens in this tab, and Back returns here.
+  const HUB = "../ou-meul-roster/";
+  const viewHub = () => `<p>Rosters and every other hub section you have access to. You stay signed in, and Back on your phone or browser brings you back here.</p>
+    <footer><a class="btn primary" href="${HUB}">Open the hub</a>${user.roster ? `<a class="btn" href="${HUB}#roster">Open the roster</a>` : ""}</footer>`;
   function draw() {
     document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-    $("#title").textContent = { today: now().toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }), handover: "Shift handover", orders: "Orders", suppliers: "Suppliers", week: "Our usual week" }[tab];
+    $("#title").textContent = { today: now().toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }), handover: "Shift handover", hub: "Ou Meul hub", orders: "Orders", suppliers: "Suppliers", week: "Our usual week" }[tab];
+    if (tab === "hub") { $("#view").innerHTML = viewHub(); return; }
     if (!ready.orders || !ready.notes || !ready.suppliers) { $("#view").innerHTML = `<p class="empty">Loading…</p>`; return; }
     // Keep the cursor in the search box when another manager's change redraws the list.
     if (tab === "orders" && $("#orderRows")) { const open = [...document.querySelectorAll("#orderRows details[open] [data-id]")].map(b => b.dataset.id); $("#orderRows").innerHTML = orderRows(); document.querySelectorAll("#orderRows details").forEach(d => { if (open.includes(d.querySelector("[data-id]")?.dataset.id)) d.open = true; }); return; }

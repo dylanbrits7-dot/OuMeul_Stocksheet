@@ -40,8 +40,12 @@ server.listen(0, async () => {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 }), errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.route(u => u.hostname !== "127.0.0.1", x => x.abort());
-    await page.addInitScript(sample + `;window.OM_TEST_BACKEND=()=>{const b=window.B=OM_SAMPLE();b.user.canWrite=${write};return b}`);
+    await page.addInitScript(sample + `;window.OM_TEST_BACKEND=()=>{const b=window.B=OM_SAMPLE();b.user.canWrite=b.user.roster=${write};return b}`);
     await page.goto(url);
+    await page.click("nav [data-tab=hub]"); check(await page.locator("#view a").count() === (write ? 2 : 1) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector("nav [data-tab=hub]").getBoundingClientRect().right <= innerWidth), name + ": the hub section is on the screen");
+    if (shots) await page.screenshot({ path: shots + "/" + name + "-hub.png" });
+    await page.click("#view a >> nth=0"); check(/\/ou-meul-roster\/$/.test(page.url()) && await page.title() === "Ou Meul", name + ": it opens the staff hub");
+    await page.goBack(); check(page.url().endsWith("#hub") && await page.isVisible("#view a"), name + ": Back returns to the dashboard"); await page.click("nav [data-tab=today]"); errors.length = 0;
     const text = () => page.innerText("#view"), wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     check(/Order today/.test(await text()) && /Sample Bakery/.test(await text()), name + ": today lists the usual orders");
     check(/Fridge 2/.test(await text()), name + ": the last handover is on the first screen");
@@ -110,7 +114,7 @@ server.listen(0, async () => {
     await page.close();
   }
   // The suppliers can arrive after everything else, on any page.
-  for (const tab of ["today", "handover", "orders", "suppliers", "week"]) {
+  for (const tab of ["today", "hub", "handover", "orders", "suppliers", "week"]) {
     const page = await browser.newPage();
     await page.route(u => u.hostname !== "127.0.0.1", x => x.abort());
     await page.addInitScript(sample + `;window.OM_TEST_BACKEND=()=>{const b=OM_SAMPLE(),c=b.db.collection;b.db.collection=n=>n==="orderSheets"?{onSnapshot:f=>setTimeout(()=>c(n).onSnapshot(f),100)}:c(n);return b}`);
