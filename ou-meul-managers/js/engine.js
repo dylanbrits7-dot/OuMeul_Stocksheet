@@ -73,10 +73,10 @@
   }
 
   // What to order today, what was usually ordered in the last three days but wasn't, and what is already done.
-  // daily: names of suppliers ordered from every morning. They stay on the list until today's order is logged.
-  function today(orders, date, daily) {
-    const due = [], missed = [], done = [], known = learn(orders, date), every = new Set((daily || []).map(key));
-    (daily || []).forEach(name => {
+  // fixed: suppliers with set order days, as { name, days: [0-6] }. On those days they stay on the list until an order is logged, and on other days they are never suggested.
+  function today(orders, date, fixed) {
+    const due = [], missed = [], done = [], known = learn(orders, date), every = new Set((fixed || []).map(f => key(f.name)));
+    (fixed || []).filter(f => f.days.includes(weekday(date))).forEach(({ name }) => {
       const s = known.find(x => x.key === key(name));
       if (!s?.ordered) due.push({ supplier: name, sure: true, why: "daily", last: s?.last || null, time: null, items: s && num(date) - num(s.last) <= WINDOW ? s.usual : [] });
     });

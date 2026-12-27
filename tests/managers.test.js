@@ -19,8 +19,9 @@ const paper = ["2026-09-01", "2026-10-13", "2026-11-24"].map(d => ({ ...o("Wood"
 same(E.today(paper, "2027-01-05").due.map(d => [d.why, d.every, d.time, d.items.map(i => i.q)]), [["gap", 42, null, [30]]], "a rarely used supplier is learned from the paper order file, without a made-up time");
 same(E.today(paper, "2026-12-28").due, [], "a rarely used supplier is not suggested too early");
 const milk = [o("Milk Co", "2026-12-27", [["Milk", 2]])];
-same(E.today(milk, "2026-12-28", ["Milk Co", "New Co"]).due.map(d => [d.supplier, d.why, d.items.length]), [["Milk Co", "daily", 1], ["New Co", "daily", 0]], "an every-morning supplier is on the list each day");
-same(E.today([...milk, o("Milk Co", "2026-12-28", [["Milk", 1]])], "2026-12-28", ["Milk Co"]).due, [], "and leaves it once today's order is logged");
+same(E.today(milk, "2026-12-28", ["Milk Co", "New Co"].map(name => ({ name, days: [0, 1] }))).due.map(d => [d.supplier, d.why, d.items.length]), [["Milk Co", "daily", 1], ["New Co", "daily", 0]], "a supplier with set days is on the list on those days");
+same(E.today([0, 7].map(n => o("Milk Co", E.addDays("2026-12-15", n), [["Milk", 2]])), "2026-12-29", [{ name: "Milk Co", days: [1] }]), { due: [], missed: [], done: [] }, "and never suggested on other days");
+same(E.today([...milk, o("Milk Co", "2026-12-28", [["Milk", 1]])], "2026-12-28", [{ name: "Milk Co", days: [1] }]).due, [], "and leaves it once today's order is logged");
 same(E.today([], "2026-12-28"), { due: [], missed: [], done: [] }, "no orders, no suggestions");
 const P = t => E.parse(t).map(l => [l.q, l.unit, l.name]);
 same(P("Good morning\n30 x croissant\n2 ciabatta\ntomatoes 5kg\n- Milk 2L x 40\n3 boxes avo\nLemons - 1,5 kg\nThanks"), [[30, "", "croissant"], [2, "", "ciabatta"], [5, "kg", "tomatoes"], [40, "", "Milk 2L"], [3, "box", "avo"], [1.5, "kg", "Lemons"]], "reads a pasted WhatsApp order");
@@ -74,7 +75,7 @@ server.listen(0, async () => {
       await page.fill(".line:first-child [data-k=q]", "3"); await page.click("#form [type=submit]");
       const mail = await page.getAttribute("#dOpen", "href"); check(mail.startsWith("mailto:a%26b@example.com?subject=") && decodeURIComponent(mail).includes("- 3 bag Flour"), name + ": email suppliers get an email draft");
       await page.click("[data-act=close]");
-      await page.click("[data-act=newsup]"); await page.fill("#sName", "Phone Co"); await page.selectOption("#sVia", "phone"); await page.fill("#sContact", "021 000 0000"); await page.fill("#sInfo", "Order before 13:00."); await page.check("#sDaily"); await page.fill("#sItems", Array.from({ length: 30 }, (_, i) => "Thing " + (i + 1)).join("\n")); await page.click("#form [type=submit]");
+      await page.click("[data-act=newsup]"); await page.fill("#sName", "Phone Co"); await page.selectOption("#sVia", "phone"); await page.fill("#sContact", "021 000 0000"); await page.fill("#sInfo", "Order before 13:00."); for (const d of [0, 1, 2, 3, 4, 5, 6]) await page.check(`[name=sDay][value="${d}"]`); await page.fill("#sItems", Array.from({ length: 30 }, (_, i) => "Thing " + (i + 1)).join("\n")); await page.click("#form [type=submit]");
       await page.click("summary:has-text('Phone Co')"); await page.click("details[open]:has-text('Phone Co') [data-act=ordersup]");
       await page.fill(".line:nth-child(2) [data-k=q]", "4"); await page.fill("#fItem", "thing 30"); check(await page.locator(".line:visible").count() === 1, name + ": a long template can be searched");
       await page.fill(".line:visible [data-k=q]", "7"); await page.click("#write");
