@@ -99,6 +99,15 @@ server.listen(0, async () => {
     same(errors, [], name + ": no script errors");
     await page.close();
   }
+  // The suppliers can arrive after everything else, on any page.
+  for (const tab of ["today", "handover", "orders", "suppliers", "week"]) {
+    const page = await browser.newPage();
+    await page.route(u => u.hostname !== "127.0.0.1", x => x.abort());
+    await page.addInitScript(sample + `;window.OM_TEST_BACKEND=()=>{const b=OM_SAMPLE(),c=b.db.collection;b.db.collection=n=>n==="orderSheets"?{onSnapshot:f=>setTimeout(()=>c(n).onSnapshot(f),100)}:c(n);return b}`);
+    await page.goto(url + "#" + tab); await page.waitForTimeout(300);
+    check(!/Loading/.test(await page.innerText("#view")), tab + ": opens when the suppliers load last");
+    await page.close();
+  }
   await browser.close(); server.close();
   console.log(failed ? "\n" + failed + " check(s) failed" : "\nAll checks passed"); process.exit(failed ? 1 : 0);
 });

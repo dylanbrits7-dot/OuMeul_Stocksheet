@@ -242,7 +242,7 @@ window.OM_MANAGERS = function (backend) {
       const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", daily: !!o.daily, own: !!o.template, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
       if (!by.has(k) || items.length > by.get(k).items.length) by.set(k, it);
     });
-    suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); ready.suppliers = true; if (tab === "suppliers" || tab === "today") draw();
+    suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); const first = !ready.suppliers; ready.suppliers = true; if (first || tab === "suppliers" || tab === "today") draw();
   }, fail("suppliers"));
   let day = today(); setInterval(() => { if (day !== today()) { day = today(); draw(); } }, 60000);
   draw();
