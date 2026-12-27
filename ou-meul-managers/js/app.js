@@ -51,7 +51,7 @@ window.OM_MANAGERS = function (backend) {
         : s.why === "gap" ? `Usually every ${s.every} days, last ordered ${soon(s.last)}`
           : s.sure ? `Ordered on ${s.hits} of the last ${s.chances} ${DAYS[E.weekday(today())]}s` : "Seen once so far, so please check";
       return `<article class="card ${s.why === "missed" ? "late" : ""}"><header><h3>${esc(s.supplier)}</h3>${s.time != null ? `<span class="time">usually by ${mins(s.time)}</span>` : ""}</header>
-        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>${site ? "Order on their own website, then tick it off here." : s.why === "daily" ? "Fill in what you order today." : "The items differ each time. Pick them from the template."}</p>`}
+        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length && !site ? list(s.items) : `<p>${site ? "Order on their own website, then tick it off here." : s.why === "daily" ? "Fill in what you order today." : "The items differ each time. Pick them from the template."}</p>`}
         <footer>${site ? w(`<button class="btn primary" data-act="ticked" data-name="${esc(s.supplier)}">I've ordered</button>`) + siteLink(s.supplier) : w(`<button class="btn primary" data-act="log" data-i="${i}">${phone ? "Log this phone order" : "Write this order"}</button>`)}</footer></article>`;
     };
     return `${seen < 14 ? `<p class="note">${first ? `Learning since ${esc(nice(first))}: ${seen} of 14 days. ` : "Nothing logged yet. "}Suggestions get better as every order is logged.</p>` : ""}

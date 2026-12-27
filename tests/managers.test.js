@@ -88,8 +88,10 @@ server.listen(0, async () => {
       await page.click("nav [data-tab=suppliers]"); await page.click("[data-act=newsup]"); await page.fill("#sName", "Site Co"); await page.selectOption("#sVia", "site"); await page.fill("#sContact", "orders.example.com"); for (const d of [0, 1, 2, 3, 4, 5, 6]) await page.check(`[name=sDay][value="${d}"]`); await page.click("#form [type=submit]");
       check(await page.isVisible("#formError"), name + ": a website link needs https"); await page.fill("#sContact", "https://orders.example.com/"); await page.click("#form [type=submit]");
       await page.click("summary:has-text('Site Co')"); await page.click("details[open]:has-text('Site Co') [data-act=ordersup]");
-      check(!await page.isVisible("#write") && await page.innerText("#justLog") === "I've ordered, log it", name + ": website suppliers get no message to send"); await page.click("[data-act=close]");
+      check(!await page.isVisible("#write") && await page.innerText("#justLog") === "I've ordered, log it", name + ": website suppliers get no message to send");
+      await page.fill(".line [data-k=q]", "3"); await page.fill(".line [data-k=name]", "Old item"); await page.fill("#fDate", E.addDays(E.ymd(new Date()), -1)); await page.click("#justLog");
       await page.click("nav [data-tab=today]"); check(await page.getAttribute("article:has-text('Site Co') a", "href") === "https://orders.example.com/" && await wide(), name + ": website suppliers get a reminder with their link");
+      check(!/Old item/.test(await page.innerText("article:has-text('Site Co')")), name + ": and no amounts, since the order is made there");
       if (shots) await page.locator("article:has-text('Site Co')").screenshot({ path: shots + "/" + name + "-site.png" });
       await page.click("article:has-text('Site Co') [data-act=ticked]"); await page.waitForSelector(".tick:has-text('Site Co')"); check(await page.locator("article:has-text('Site Co')").count() === 0, name + ": one tap ticks it off");
       await page.click("nav [data-tab=suppliers]"); await page.click("[data-act=load]"); await page.fill("#lText", "{}"); await page.click("#form [type=submit]");
