@@ -34,7 +34,7 @@
       if (access) return;
       if (!ok) { gate("This dashboard is for managers. Ask the owner to tick the Order tab for you in Team.", false); return; }
       access = now;
-      open({ db, signOut: out, user: { id: u.uid, name: d.name || u.email || "Manager", canWrite: owner || !d.readOnly } });
+      open({ db, signOut: out, user: { id: u.uid, name: d.name || u.email || "Manager", canWrite: owner || !d.readOnly, roster: owner || (d.tabs || []).includes("roster") } });
     }, () => gate("Couldn't load your account. Check your internet and reload.", false));
   });
 })();
