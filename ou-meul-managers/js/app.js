@@ -27,7 +27,10 @@ window.OM_MANAGERS = function (backend) {
     finally { clearTimeout(slow); }
   }
   const list = lines => lines.length ? `<ul class="lines">${lines.map(l => `<li><b>${l.q == null ? "?" : esc(l.q)}</b><span>${esc(l.unit)}</span>${esc(l.name)}</li>`).join("")}</ul>` : `<p class="muted">No items recorded yet.</p>`;
+  const VIA = { whatsapp: "WhatsApp", email: "Email", phone: "Phone" };
   const w = html => user.canWrite ? html : "";
+
+  const info = name => { const t = findSupplier(name)?.info; return t ? `<p class="info">${esc(t)}</p>` : ""; };
 
   /* ---- screens ---- */
   function viewToday() {
@@ -40,7 +43,7 @@ window.OM_MANAGERS = function (backend) {
         : s.why === "gap" ? `Usually every ${s.every} days, last ordered ${soon(s.last)}`
           : s.sure ? `Ordered on ${s.hits} of the last ${s.chances} ${DAYS[E.weekday(today())]}s` : "Seen once so far, so please check";
       return `<article class="card ${s.why === "missed" ? "late" : ""}"><header><h3>${esc(s.supplier)}</h3>${s.time != null ? `<span class="time">usually by ${mins(s.time)}</span>` : ""}</header>
-        <p class="muted">${esc(why)}</p>${s.items.length ? list(s.items) : `<p>The items differ each time. Pick them from the template.</p>`}
+        <p class="muted">${esc(why)}</p>${info(s.supplier)}${s.items.length ? list(s.items) : `<p>The items differ each time. Pick them from the template.</p>`}
         <footer>${w(`<button class="btn primary" data-act="log" data-i="${i}">Write this order</button>`)}</footer></article>`;
     };
     return `${seen < 14 ? `<p class="note">${first ? `Learning since ${esc(nice(first))}: ${seen} of 14 days. ` : "Nothing logged yet. "}Suggestions get better as every order is logged.</p>` : ""}
@@ -61,13 +64,13 @@ window.OM_MANAGERS = function (backend) {
     ${notes.length ? notes.map(n => `<section class="hand"><h2>${esc(near(n.date))}, ${esc(n.shift.toLowerCase())} shift</h2><p class="muted">${esc(n.byName)} at ${clock(n.at)}</p>${noteBody(n)}${readLine(n)}</section>`).join("") : `<p class="empty">No handovers yet. Write one at the end of your shift.</p>`}`;
   function orderRows() {
     const q = E.key(search), hit = orders.filter(o => !q || E.key(o.supplier + " " + o.lines.map(l => l.name).join(" ")).includes(q));
-    return hit.length ? hit.slice(0, 200).map(o => `<details class="r"><summary><b>${esc(o.supplier)}</b><span class="muted">${esc(near(o.date))} ${clock(o.at)} · ${esc(o.byName || "Someone")}${o.source === "whatsapp" ? " · from WhatsApp" : ""}</span></summary>
+    return hit.length ? hit.slice(0, 200).map(o => `<details class="r"><summary><b>${esc(o.supplier)}</b><span class="muted">${esc(near(o.date))} ${o.source === "sheet" ? "· from the paper order file" : clock(o.at) + " · " + esc(o.byName || "Someone") + (o.source === "whatsapp" ? " · from WhatsApp" : "")}</span></summary>
       ${list(o.lines)}${o.note ? `<p>${esc(o.note)}</p>` : ""}${o.deliver ? `<p class="muted">Delivery ${esc(soon(o.deliver))}${o.arrived ? ", arrived" : ""}</p>` : ""}
       ${w(`<footer><button class="btn" data-act="edit" data-id="${esc(o.id)}">Change</button><button class="btn danger" data-act="del" data-id="${esc(o.id)}">Delete</button></footer>`)}</details>`).join("")
       : `<p class="empty">${orders.length ? "No orders match." : "No orders logged yet."}</p>`;
   }
-  const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${s.via === "email" ? "Email" : "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
-      ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
+  const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${VIA[s.via] || "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
+      ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${info(s.name)}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
       ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">Write an order</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
   const viewOrders = () => `<div class="bar">${w(`<button class="btn primary" data-act="add">Write an order</button>`)}<input id="find" type="search" placeholder="Find a supplier or item" aria-label="Find a supplier or item" value="${esc(search)}"></div><div class="rows" id="orderRows">${orderRows()}</div>`;
   function viewWeek() {
@@ -95,7 +98,9 @@ window.OM_MANAGERS = function (backend) {
     submit = onSubmit; dlg.showModal();
   }
   const formError = t => { $("#formError").textContent = t; $("#formError").hidden = false; };
-  const drawLines = () => { $("#lines").innerHTML = lines.map((l, i) => `<div class="line"><input data-l="${i}" data-k="q" inputmode="decimal" aria-label="Amount" placeholder="Qty" value="${esc(l.q ?? "")}"><input data-l="${i}" data-k="unit" aria-label="Unit" placeholder="Unit" value="${esc(l.unit)}"><input data-l="${i}" data-k="name" aria-label="Item" placeholder="Item" value="${esc(l.name)}"><button class="btn x" type="button" data-act="rm" data-i="${i}" aria-label="Remove ${esc(l.name || "item")}">×</button></div>`).join(""); };
+  const drawLines = () => { $("#lines").innerHTML = lines.map((l, i) => `<div class="line"><input data-l="${i}" data-k="q" inputmode="decimal" aria-label="Amount" placeholder="Qty" value="${esc(l.q ?? "")}"><input data-l="${i}" data-k="unit" aria-label="Unit" placeholder="Unit" value="${esc(l.unit)}"><input data-l="${i}" data-k="name" aria-label="Item" placeholder="Item" value="${esc(l.name)}"><button class="btn x" type="button" data-act="rm" data-i="${i}" aria-label="Remove ${esc(l.name || "item")}">×</button></div>`).join(""); findItem(); };
+  // Long templates get a search box. Hidden rows keep their amounts.
+  const findItem = () => { const f = $("#fItem"), q = E.key(f.value); f.hidden = lines.length < 20; document.querySelectorAll("#lines .line").forEach((d, i) => { d.hidden = !f.hidden && !!q && !!lines[i].name && !E.key(lines[i].name).includes(q); }); };
   const findSupplier = name => suppliers.find(x => E.key(x.name) === E.key(name));
   // Every template item gets a row. Rows left without an amount are not ordered.
   function withTemplate(name, mine) {
@@ -113,13 +118,13 @@ window.OM_MANAGERS = function (backend) {
     else await save(db.doc("orderLog/" + id()).set({ ...rec, arrived: false, by: user.id, byName: user.name, source: source || "manual" }), "Order logged.");
   }
   function draftForm(rec) {
-    const s = findSupplier(rec.supplier), email = s?.via === "email", phone = String(s?.contact || "").replace(/\D/g, "").replace(/^0/, "27");
-    $("#form").innerHTML = `<h2>${email ? "Email" : "WhatsApp"} to ${esc(rec.supplier)}</h2><p class="muted">Check the message and send it yourself. Nothing is sent from here.</p>
+    const s = findSupplier(rec.supplier), email = s?.via === "email", call = s?.via === "phone", phone = String(s?.contact || "").replace(/\D/g, "").replace(/^0/, "27");
+    $("#form").innerHTML = `<h2>${call ? "Phone" : email ? "Email to" : "WhatsApp to"} ${esc(rec.supplier)}</h2><p class="muted">${call ? "Call the supplier and read out this order." : "Check the message and send it yourself. Nothing is sent from here."}</p>${info(rec.supplier)}
       ${email ? `<label>Subject<input id="dSubject" value="Order for Ou Meul Pinelands, ${esc(nice(rec.date))}"></label>` : ""}<label>Message<textarea id="dText" rows="12">${esc(message(rec))}</textarea></label>
-      <footer><a class="btn" id="dOpen" target="_blank" rel="noopener">${email ? "Open in email" : "Open in WhatsApp"}</a><button class="btn" type="button" data-act="copy">Copy message</button></footer>
-      ${email && !s.contact ? `<p class="muted">No email address is saved for this supplier, so fill it in yourself.</p>` : !email ? `<p class="muted">${phone ? "Opens the chat with " + esc(s.contact) + "." : "WhatsApp asks which chat or group to use."}</p>` : ""}
-      <footer><button class="btn primary" type="submit">I've sent it, log the order</button><button class="btn" type="button" data-act="close">Cancel</button></footer>`;
-    const link = () => { const t = encodeURIComponent($("#dText").value); $("#dOpen").href = email ? `mailto:${encodeURIComponent(s.contact || "").replace(/%40/g, "@")}?subject=${encodeURIComponent($("#dSubject").value)}&body=${t.replace(/%0A/g, "%0D%0A")}` : `https://wa.me/${phone}?text=${t}`; };
+      <footer><a class="btn" id="dOpen" target="_blank" rel="noopener">${call ? "Call" + (s.contact ? " " + esc(s.contact) : "") : email ? "Open in email" : "Open in WhatsApp"}</a><button class="btn" type="button" data-act="copy">Copy message</button></footer>
+      ${email && !s.contact ? `<p class="muted">No email address is saved for this supplier, so fill it in yourself.</p>` : !email && !call ? `<p class="muted">${phone ? "Opens the chat with " + esc(s.contact) + "." : "WhatsApp asks which chat or group to use."}</p>` : ""}
+      <footer><button class="btn primary" type="submit">I've ${call ? "called" : "sent it"}, log the order</button><button class="btn" type="button" data-act="close">Cancel</button></footer>`;
+    const link = () => { const t = encodeURIComponent($("#dText").value); $("#dOpen").href = call ? `tel:${String(s.contact || "").replace(/[^\d+]/g, "")}` : email ? `mailto:${encodeURIComponent(s.contact || "").replace(/%40/g, "@")}?subject=${encodeURIComponent($("#dSubject").value)}&body=${t.replace(/%0A/g, "%0D%0A")}` : `https://wa.me/${phone}?text=${t}`; };
     link(); $("#form").oninput = link; dlg.scrollTop = 0;
     submit = () => logOrder({ ...rec, at: Date.now() });
   }
@@ -128,7 +133,7 @@ window.OM_MANAGERS = function (backend) {
     const names = [...new Map([...orders.map(x => x.supplier), ...suppliers.map(x => x.name)].map(n => [E.key(n), n])).values()].sort(), at = o.at || Date.now();
     openForm(old ? "Change order" : "Write an order", `
       <label>Supplier<input id="fSup" list="sups" required autocomplete="off" value="${esc(o.supplier || "")}"></label><datalist id="sups">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
-      <div><span class="lab">Items</span><p class="muted">Fill in an amount for everything you want. Items without an amount are left out.</p><div id="lines"></div><button class="btn" type="button" data-act="more">Add an item</button></div>
+      <div><span class="lab">Items</span><p class="muted">Fill in an amount for everything you want. Items without an amount are left out.</p><input id="fItem" type="search" placeholder="Find an item" aria-label="Find an item" hidden><div id="lines"></div><button class="btn" type="button" data-act="more">Add an item</button></div>
       <details class="paste"><summary>Paste an order that was already sent</summary><textarea id="fPaste" rows="5" aria-label="Order text" placeholder="30 x croissant&#10;2 ciabatta&#10;tomatoes 5kg"></textarea><button class="btn" type="button" data-act="parse">Fill in the items</button></details>
       <div class="two"><label>Ordered on<input id="fDate" type="date" required max="${today()}" value="${esc(o.date || today())}"></label><label>At<input id="fTime" type="time" required value="${clock(at)}"></label></div>
       <label>Delivery expected (optional)<input id="fDel" type="date" value="${esc(o.deliver || "")}"></label>
@@ -148,18 +153,19 @@ window.OM_MANAGERS = function (backend) {
   function supplierForm(s) {
     openForm(s ? "Change " + esc(s.name) : "Add a supplier", `
       ${s ? "" : `<label>Supplier name<input id="sName" maxlength="100"></label>`}
-      <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option></select></label>
+      <label>Orders go by<select id="sVia"><option value="whatsapp">WhatsApp</option><option value="email"${s?.via === "email" ? " selected" : ""}>Email</option><option value="phone"${s?.via === "phone" ? " selected" : ""}>Phone</option></select></label>
       <label>Phone number or email address (leave empty for a WhatsApp group)<input id="sContact" maxlength="200" value="${esc(s?.contact || "")}"></label>
       <label>Account number (optional)<input id="sAccount" maxlength="60" value="${esc(s?.account || "")}"></label>
+      <label>Delivery days, cut-off time and other tips (optional)<input id="sInfo" maxlength="300" placeholder="Delivers Monday and Friday. Order before 13:00." value="${esc(s?.info || "")}"></label>
       <label>Order template: one item per line, with the unit after a |<textarea id="sItems" rows="12" placeholder="Tomatoes | kg&#10;Avocado | box&#10;Milk 2L">${esc((s?.items || []).map(l => l.name + (l.unit ? " | " + l.unit : "")).join("\n"))}</textarea></label>`, async () => {
       const name = s ? s.name : $("#sName").value.trim().replace(/\s+/g, " "), via = $("#sVia").value, contact = $("#sContact").value.trim();
       if (!name) return formError("Fill in the supplier name.");
       if (!s && findSupplier(name)) return formError("That supplier is already on the list.");
       if (contact && via === "email" && !/^\S+@\S+\.\S+$/.test(contact)) return formError("That email address doesn't look right.");
-      if (contact && via === "whatsapp" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
+      if (contact && via !== "email" && contact.replace(/\D/g, "").length < 9) return formError("That phone number looks too short.");
       const seen = new Set(), template = $("#sItems").value.split("\n").map(x => { const [n, u] = x.split("|"); return { name: n.trim(), unit: (u || "").trim() }; }).filter(l => l.name && !seen.has(E.key(l.name)) && seen.add(E.key(l.name)));
       dlg.close();
-      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), template }, { merge: true }), "Supplier saved.");
+      await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), template }, { merge: true }), "Supplier saved.");
     });
   }
   const noteForm = () => openForm("Handover to the next shift", `
@@ -182,7 +188,7 @@ window.OM_MANAGERS = function (backend) {
     note: noteForm, add: () => orderForm({}),
     edit: b => orderForm(orders.find(o => o.id === b.dataset.id), b.dataset.id),
     del: b => { if (b.dataset.sure) return save(db.doc("orderLog/" + b.dataset.id).delete(), "Order deleted."); b.dataset.sure = 1; b.textContent = "Tap again to delete"; },
-    close: () => dlg.close(), more: () => { lines.push({ q: null, unit: "", name: "" }); drawLines(); },
+    close: () => dlg.close(), more: () => { $("#fItem").value = ""; lines.push({ q: null, unit: "", name: "" }); drawLines(); },
     rm: b => { lines.splice(b.dataset.i, 1); drawLines(); },
     parse: () => { const p = E.parse($("#fPaste").value); if (!p.length) return formError("No items found in that text."); lines = [...lines.filter(l => l.name.trim()), ...p]; drawLines(); $("#fPaste").value = ""; $("#formError").hidden = true; }
   };
@@ -191,7 +197,7 @@ window.OM_MANAGERS = function (backend) {
     const b = e.target.closest("[data-act]"); if (b) acts[b.dataset.act](b);
   });
   $("#form").addEventListener("submit", e => { e.preventDefault(); submit(e); });
-  $("#form").addEventListener("input", e => { const d = e.target.dataset; if (d.l) lines[d.l][d.k] = e.target.value; });
+  $("#form").addEventListener("input", e => { const d = e.target.dataset; if (d.l) lines[d.l][d.k] = e.target.value; if (e.target.id === "fItem") findItem(); });
   $("#view").addEventListener("input", e => { if (e.target.id === "find") { search = e.target.value; $("#orderRows").innerHTML = orderRows(); } });
   $("#who").textContent = user.name;
   if (signOut) $("#out").onclick = signOut; else $("#out").hidden = true;
@@ -209,7 +215,7 @@ window.OM_MANAGERS = function (backend) {
       const o = d.data(), k = E.key(o.name); if (!k) return;
       // Sheets from the older hub keep their items in "lines", with the pack size.
       const items = (o.template || o.lines || []).map(l => ({ name: String(l.name || ""), unit: String(l.unit ?? l.size ?? "") })).filter(l => l.name);
-      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
+      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
       if (!by.has(k) || items.length > by.get(k).items.length) by.set(k, it);
     });
     suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); ready.suppliers = true; if (tab === "suppliers" || tab === "today") draw();

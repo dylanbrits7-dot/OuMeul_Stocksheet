@@ -1,8 +1,9 @@
 /* Learns how the store orders. Pure functions, no screen and no database, so they can be tested with node.
-   An order: { supplier, date: "YYYY-MM-DD", at: ms, lines: [{ name, q, unit }] } */
+   An order: { supplier, date: "YYYY-MM-DD", at: ms, source, lines: [{ name, q, unit }] }
+   Orders copied from the paper order file (source "sheet") have a date but no real time. */
 (function (root) {
   "use strict";
-  const DAY = 864e5, WINDOW = 56;            // look back eight weeks, so old habits fade
+  const DAY = 864e5, WINDOW = 56, YEAR = 365;   // weekdays come from the last eight weeks, so old habits fade
   const pad = n => String(n).padStart(2, "0");
   const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   const num = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / DAY; };
@@ -14,15 +15,15 @@
   const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
   // Orders to one supplier on one day count as a single order day.
-  function bySupplier(orders, today) {
-    const out = new Map(), from = addDays(today, -WINDOW);
+  function bySupplier(orders, today, back) {
+    const out = new Map(), from = addDays(today, -back);
     orders.filter(o => o.supplier && o.date && o.date >= from && o.date <= today).forEach(o => {
       const k = key(o.supplier);
       if (!out.has(k)) out.set(k, { key: k, name: o.supplier.trim(), days: new Map() });
       const days = out.get(k).days;
       if (!days.has(o.date)) days.set(o.date, { date: o.date, times: [], items: new Map() });
       const day = days.get(o.date);
-      if (o.at) { const t = new Date(o.at); day.times.push(t.getHours() * 60 + t.getMinutes()); }
+      if (o.at && o.source !== "sheet") { const t = new Date(o.at); day.times.push(t.getHours() * 60 + t.getMinutes()); }
       (o.lines || []).forEach(l => {
         const i = itemKey(l.name) + "|" + key(l.unit);
         if (!key(l.name)) return;
@@ -47,8 +48,11 @@
   function learn(orders, today) {
     const past = orders.filter(o => o.date && o.date < today);
     if (!past.length) return [];
-    return bySupplier(orders, today).map(s => {
-      const all = [...s.days.values()].sort((a, b) => a.date < b.date ? -1 : 1), before = all.filter(d => d.date < today);
+    const recent = addDays(today, -WINDOW);
+    return bySupplier(orders, today, YEAR).map(s => {
+      const byDate = [...s.days.values()].sort((a, b) => a.date < b.date ? -1 : 1), all = byDate.filter(d => d.date >= recent), before = all.filter(d => d.date < today);
+      // Suppliers ordered from only now and then (gas, wood, packaging) need a longer look back to see the gap between orders.
+      const spread = before.length < 4 ? byDate.filter(d => d.date < today).slice(-6) : before;
       const plan = {};
       // Count chances from this supplier's own first order, because history may reach back further for others.
       const start = before.length ? before[0].date : today;
@@ -61,10 +65,10 @@
         if (!sure && !(hits.length === 1 && chances === 1)) continue;
         plan[w] = { weekday: w, hits: hits.length, chances, sure, time: median(hits.flatMap(d => d.times)), items: usualItems(hits) };
       }
-      const gaps = before.slice(1).map((d, i) => num(d.date) - num(before[i].date));
+      const gaps = spread.slice(1).map((d, i) => num(d.date) - num(spread[i].date));
       const sureDay = Object.values(plan).some(p => p.sure);
       const every = !sureDay && gaps.length >= 2 ? Math.max(1, Math.round(median(gaps))) : null;
-      return { key: s.key, name: s.name, plan, every, count: all.length, last: all.length ? all[all.length - 1].date : null, usual: usualItems(before), ordered: s.days.has(today) };
+      return { key: s.key, name: s.name, plan, every, count: byDate.length, last: byDate.length ? byDate[byDate.length - 1].date : null, usual: usualItems(spread), ordered: s.days.has(today) };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
 

@@ -15,6 +15,9 @@ same(E.today(log, "2026-12-29").missed.map(m => [m.supplier, m.day]), [["Bakery"
 same(E.today(log.slice(0, 1), "2026-12-21").due.map(d => d.sure), [false], "seen once is only a guess");
 same(E.today([o("X", "2026-12-07", [["A", 1]]), o("Y", "2026-12-08", [["A", 1]])], "2026-12-21").due, [], "seen once in two weeks is not suggested");
 same(E.today(["01", "11", "21"].map(d => o("Gas", "2026-12-" + d, [["Gas", 2]])), "2026-12-31").due.map(d => [d.why, d.every]), [["gap", 10]], "a supplier without fixed days goes by the usual gap");
+const paper = ["2026-09-01", "2026-10-13", "2026-11-24"].map(d => ({ ...o("Wood", d, [["Bags", 30]]), source: "sheet" }));
+same(E.today(paper, "2027-01-05").due.map(d => [d.why, d.every, d.time, d.items.map(i => i.q)]), [["gap", 42, null, [30]]], "a rarely used supplier is learned from the paper order file, without a made-up time");
+same(E.today(paper, "2026-12-28").due, [], "a rarely used supplier is not suggested too early");
 same(E.today([], "2026-12-28"), { due: [], missed: [], done: [] }, "no orders, no suggestions");
 const P = t => E.parse(t).map(l => [l.q, l.unit, l.name]);
 same(P("Good morning\n30 x croissant\n2 ciabatta\ntomatoes 5kg\n- Milk 2L x 40\n3 boxes avo\nLemons - 1,5 kg\nThanks"), [[30, "", "croissant"], [2, "", "ciabatta"], [5, "kg", "tomatoes"], [40, "", "Milk 2L"], [3, "box", "avo"], [1.5, "kg", "Lemons"]], "reads a pasted WhatsApp order");
@@ -67,6 +70,12 @@ server.listen(0, async () => {
       check(await page.locator(".line").count() === 2, name + ": a new template fills the order, without doubles");
       await page.fill(".line:first-child [data-k=q]", "3"); await page.click("#form [type=submit]");
       const mail = await page.getAttribute("#dOpen", "href"); check(mail.startsWith("mailto:a%26b@example.com?subject=") && decodeURIComponent(mail).includes("- 3 bag Flour"), name + ": email suppliers get an email draft");
+      await page.click("[data-act=close]");
+      await page.click("[data-act=newsup]"); await page.fill("#sName", "Phone Co"); await page.selectOption("#sVia", "phone"); await page.fill("#sContact", "021 000 0000"); await page.fill("#sInfo", "Order before 13:00."); await page.fill("#sItems", Array.from({ length: 30 }, (_, i) => "Thing " + (i + 1)).join("\n")); await page.click("#form [type=submit]");
+      await page.click("summary:has-text('Phone Co')"); await page.click("details[open]:has-text('Phone Co') [data-act=ordersup]");
+      await page.fill(".line:nth-child(2) [data-k=q]", "4"); await page.fill("#fItem", "thing 30"); check(await page.locator(".line:visible").count() === 1, name + ": a long template can be searched");
+      await page.fill(".line:visible [data-k=q]", "7"); await page.click("#form [type=submit]");
+      const call = await page.inputValue("#dText"); check(await page.getAttribute("#dOpen", "href") === "tel:0210000000" && /4 x Thing 2\n- 7 x Thing 30/.test(call) && /Order before 13:00/.test(await page.innerText("#form")), name + ": phone suppliers get a list to read out, with their cut-off");
       await page.click("[data-act=close]");
       await page.click("nav [data-tab=handover]"); await page.click("[data-act=note]"); await page.click("#form [type=submit]");
       check(await page.isVisible("#formError"), name + ": an empty handover is refused");
