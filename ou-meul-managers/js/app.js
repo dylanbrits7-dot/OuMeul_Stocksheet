@@ -71,7 +71,7 @@ window.OM_MANAGERS = function (backend) {
       ${w(`<footer><button class="btn" data-act="edit" data-id="${esc(o.id)}">Change</button><button class="btn danger" data-act="del" data-id="${esc(o.id)}">Delete</button></footer>`)}</details>`).join("")
       : `<p class="empty">${orders.length ? "No orders match." : "No orders logged yet."}</p>`;
   }
-  const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${VIA[s.via] || "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
+  const viewSuppliers = () => `<div class="bar">${w(`<button class="btn primary" data-act="newsup">Add a supplier</button><button class="btn" data-act="load">Load a file</button>`)}</div><div class="rows">${suppliers.map(s => `<details class="r"><summary><b>${esc(s.name)}</b><span class="muted">${VIA[s.via] || "WhatsApp"} · ${s.items.length ? s.items.length + " item" + (s.items.length === 1 ? "" : "s") : "no template yet"}</span></summary>
       ${s.contact ? `<p>${esc(s.contact)}</p>` : ""}${info(s.name)}${s.items.length ? `<ul class="lines cols">${s.items.map(l => `<li>${esc(l.name)} <span>${esc(l.unit)}</span></li>`).join("")}</ul>` : ""}
       ${s.photo ? `<img src="${s.photo}" alt="Order sheet photo for ${esc(s.name)}">` : ""}${w(`<footer><button class="btn primary" data-act="ordersup" data-id="${esc(s.id)}">${s.via === "phone" ? "Log a phone order" : "Write an order"}</button><button class="btn" data-act="editsup" data-id="${esc(s.id)}">Change template</button></footer>`)}</details>`).join("") || `<p class="empty">No suppliers yet. Add one with its order template.</p>`}</div>`;
   const viewOrders = () => `<div class="bar">${w(`<button class="btn primary" data-act="add">Write an order</button>`)}<input id="find" type="search" placeholder="Find a supplier or item" aria-label="Find a supplier or item" value="${esc(search)}"></div><div class="rows" id="orderRows">${orderRows()}</div>`;
@@ -174,6 +174,24 @@ window.OM_MANAGERS = function (backend) {
       await save(db.doc("orderSheets/" + (s ? s.id : "supplier-" + encodeURIComponent(E.key(name)))).set({ name, via, contact, account: $("#sAccount").value.trim(), info: $("#sInfo").value.trim(), from: $("#sFrom").value.trim(), daily: $("#sDaily").checked, template }, { merge: true }), "Supplier saved.");
     });
   }
+  // Loads suppliers and past orders from a file. Loading twice is safe: nothing that is already here is changed.
+  function loadForm() {
+    openForm("Load suppliers and orders", `<p class="muted">Choose the file, or paste its text. Suppliers with a template and orders that are already here stay as they are.</p>
+      <label>File<input id="lFile" type="file" accept=".json,application/json"></label><label>Or paste the text<textarea id="lText" rows="5"></textarea></label>`, async () => {
+      let data;
+      try { data = JSON.parse($("#lFile").files[0] ? await $("#lFile").files[0].text() : $("#lText").value); } catch (e) { return formError("That isn't a file this page can read."); }
+      const str = (v, n) => String(v ?? "").slice(0, n), sups = Array.isArray(data?.suppliers) ? data.suppliers.filter(x => E.key(x?.name)) : [], logs = Array.isArray(data?.orders) ? data.orders.filter(x => /^[\w-]{1,120}$/.test(x?.id) && E.key(x.supplier) && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.at > 0 && Array.isArray(x.lines)) : [];
+      if (!sups.length && !logs.length) return formError("No suppliers or orders found in that file.");
+      const addSups = sups.filter(x => !findSupplier(x.name)?.own), have = new Set(orders.map(o => o.id));
+      // An order that a manager logged here on the same day is the same order, so it isn't added twice.
+      const logged = new Set(orders.filter(o => o.source === "manual").map(o => E.key(o.supplier) + o.date)), addLogs = logs.filter(x => !have.has(x.id) && !logged.has(E.key(x.supplier) + x.date));
+      dlg.close();
+      const work = [
+        ...addSups.map(x => db.doc("orderSheets/" + (findSupplier(x.name)?.id || "supplier-" + encodeURIComponent(E.key(x.name)))).set({ name: findSupplier(x.name)?.name || str(x.name, 100).trim(), via: VIA[x.via] ? x.via : "whatsapp", contact: str(x.contact, 200), account: str(x.account, 60), info: str(x.info, 300), from: str(x.from, 200), daily: !!x.daily, template: (x.template || []).map(l => ({ name: str(l.name, 120), unit: str(l.unit, 20) })) }, { merge: true })),
+        ...addLogs.map(x => db.doc("orderLog/" + x.id).set({ supplier: str(x.supplier, 100), name: str(x.supplier, 100), date: x.date, at: x.at, by: "", byName: str(x.byName, 100), source: x.source === "sheet" ? "sheet" : "whatsapp", lines: x.lines.map(l => ({ name: str(l.name, 120), unit: str(l.unit, 20), q: typeof l.q === "number" ? l.q : null })), note: str(x.note, 300), deliver: str(x.deliver, 10), arrived: true }))];
+      await save(Promise.all(work), `Added ${addSups.length} supplier${addSups.length === 1 ? "" : "s"} and ${addLogs.length} order${addLogs.length === 1 ? "" : "s"}.`);
+    });
+  }
   const noteForm = () => openForm("Handover to the next shift", `
       <label>Your shift<select id="nShift"><option>Opening</option><option${now().getHours() >= 13 ? " selected" : ""}>Closing</option></select></label>
       ${FIELDS.map(([k, l]) => `<label>${l}<textarea id="n_${k}" rows="2" maxlength="1000"></textarea></label>`).join("")}`, async () => {
@@ -187,7 +205,7 @@ window.OM_MANAGERS = function (backend) {
   const acts = {
     log: b => { const s = suggestions[b.dataset.i]; orderForm({ supplier: s.supplier, lines: s.items }); },
     copy: async () => { try { await navigator.clipboard.writeText($("#dText").value); toast("Copied."); } catch (e) { $("#dText").select(); toast("Couldn't copy. The text is selected, so copy it yourself."); } },
-    newsup: () => supplierForm(), editsup: b => supplierForm(suppliers.find(x => x.id === b.dataset.id)),
+    load: loadForm, newsup: () => supplierForm(), editsup: b => supplierForm(suppliers.find(x => x.id === b.dataset.id)),
     ordersup: b => orderForm({ supplier: suppliers.find(x => x.id === b.dataset.id).name }),
     arrived: b => save(db.doc("orderLog/" + b.dataset.id).update({ arrived: true }), "Delivery checked in."),
     read: b => { const n = notes.find(x => x.id === b.dataset.id); return save(db.doc("handovers/" + n.id).update({ readBy: { ...n.readBy, [user.id]: user.name } }), "Marked as read."); },
@@ -221,7 +239,7 @@ window.OM_MANAGERS = function (backend) {
       const o = d.data(), k = E.key(o.name); if (!k) return;
       // Sheets from the older hub keep their items in "lines", with the pack size.
       const items = (o.template || o.lines || []).map(l => ({ name: String(l.name || ""), unit: String(l.unit ?? l.size ?? "") })).filter(l => l.name);
-      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", daily: !!o.daily, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
+      const it = { id: d.id, name: o.name.trim(), via: o.via || "whatsapp", contact: o.contact || "", account: o.account || "", info: o.info || "", from: o.from || "", daily: !!o.daily, own: !!o.template, items, photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.supplierPhoto || "") ? o.supplierPhoto : "" };
       if (!by.has(k) || items.length > by.get(k).items.length) by.set(k, it);
     });
     suppliers = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)); ready.suppliers = true; if (tab === "suppliers" || tab === "today") draw();

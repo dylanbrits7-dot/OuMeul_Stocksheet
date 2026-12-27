@@ -84,6 +84,12 @@ server.listen(0, async () => {
       check(await page.locator("#form [type=submit]").first().innerText() === "I've phoned it in, log it" && await wide(), name + ": a phone order is logged in one step");
       if (shots) await page.screenshot({ path: shots + "/" + name + "-phone.png" });
       await page.locator("#form [type=submit]").first().click(); check(await page.locator(".tick:has-text('Phone Co')").count() === 1 && await page.locator("article:has-text('Phone Co')").count() === 0, name + ": then it is done for today");
+      await page.click("nav [data-tab=suppliers]"); await page.click("[data-act=load]"); await page.fill("#lText", "{}"); await page.click("#form [type=submit]");
+      check(await page.isVisible("#formError"), name + ": a file without orders is refused");
+      const d0 = E.ymd(new Date()), file = JSON.stringify({ suppliers: [{ name: "phone co", via: "email", template: [] }, { name: "Loaded Co", via: "email", contact: "x@example.com", daily: true, template: [{ name: "Thing", unit: "kg" }] }], orders: [{ id: "l1", supplier: "Loaded Co", date: "2026-01-05", at: 1767600000000, source: "sheet", lines: [{ name: "Thing", q: 2, unit: "kg" }] }, { id: "l2", supplier: "Phone Co", date: d0, at: Date.now(), lines: [] }, { id: "../x", supplier: "Bad", date: d0, at: 1, lines: [] }] });
+      await page.fill("#lText", file); await page.click("#form [type=submit]"); await page.waitForSelector("#toast:has-text('Added 1 supplier and 1 order.')");
+      await page.click("[data-act=load]"); await page.fill("#lText", file); await page.click("#form [type=submit]"); await page.waitForSelector("#toast:has-text('Added 0 suppliers and 0 orders.')");
+      check(await page.evaluate(() => B.store.orderLog.l1.source === "sheet" && !B.store.orderLog.l2 && Object.values(B.store.orderSheets).find(s => s.name === "Phone Co").via === "phone"), name + ": loading adds only what is new and changes nothing");
       await page.click("nav [data-tab=handover]"); await page.click("[data-act=note]"); await page.click("#form [type=submit]");
       check(await page.isVisible("#formError"), name + ": an empty handover is refused");
       await page.fill("#n_low", "Milk"); await page.click("#form [type=submit]"); check(await page.locator(".hand").count() === 2, name + ": a handover is saved");
