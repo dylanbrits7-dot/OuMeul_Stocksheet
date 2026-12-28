@@ -31,6 +31,11 @@ same(E.today([14, 21].map((d, i) => ({ ...o("V", "2026-12-" + d, []), lines: [{ 
 same(P("[27/12/2026, 08:14] Dylan: 6 Milk 2L\n12/27/26, 8:15 AM - Dylan: rocket"), [[6, "", "Milk 2L"], [null, "", "rocket"]], "drops WhatsApp's own date and name");
 
 const root = path.join(__dirname, ".."), types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+// Each file's address carries a stamp of its content, so a normal refresh always gets the new version. Run with STAMP=1 to update the stamps.
+const page0 = path.join(root, "ou-meul-managers/index.html"), html = fs.readFileSync(page0, "utf8");
+const stamped = html.replace(/(href|src)="((?:css|js)\/[^"?]+|firebase-config\.js)(?:\?v=\w+)?"/g, (m, k, f) => `${k}="${f}?v=${require("crypto").createHash("sha1").update(fs.readFileSync(path.join(root, "ou-meul-managers", f))).digest("hex").slice(0, 8)}"`);
+if (process.env.STAMP) fs.writeFileSync(page0, stamped);
+check(process.env.STAMP || html === stamped, "the page asks for the latest files (if not, run with STAMP=1)");
 const server = http.createServer((q, s) => { const f = path.join(root, q.url.split("?")[0].replace(/\/$/, "/index.html")); if (!f.startsWith(root) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { "content-type": types[path.extname(f)] || "text/plain" }); s.end(fs.readFileSync(f)); });
 server.listen(0, async () => {
   const browser = await chromium.launch(), url = "http://127.0.0.1:" + server.address().port + "/ou-meul-managers/";
@@ -117,7 +122,7 @@ server.listen(0, async () => {
   for (const colorScheme of ["light", "dark"]) {
     const page = await browser.newPage({ colorScheme, viewport: { width: 1280, height: 800 } });
     await page.route(u => u.hostname !== "127.0.0.1", x => x.abort());
-    await page.route("**/app.css", async x => { const r = await x.fetch(); x.fulfill({ response: r, body: (await r.text()).replace(/light-dark\(|color-mix\(|oklch\(/g, "unknown(") }); });
+    await page.route("**/app.css*", async x => { const r = await x.fetch(); x.fulfill({ response: r, body: (await r.text()).replace(/light-dark\(|color-mix\(|oklch\(/g, "unknown(") }); });
     await page.addInitScript(sample + ";window.OM_TEST_BACKEND=()=>OM_SAMPLE()");
     await page.goto(url + "#orders"); await page.click("[data-act=add]");
     same(await page.evaluate(() => ["#dialog", "#dialog input", "#write"].map(q => getComputedStyle(document.querySelector(q)).backgroundColor)), ["rgb(18, 25, 22)", "rgb(18, 25, 22)", "rgb(95, 191, 159)"], "device set to " + colorScheme + ": the order form is solid and dark in an older browser");
