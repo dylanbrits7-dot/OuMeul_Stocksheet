@@ -120,7 +120,7 @@ server.listen(0, async () => {
     await page.route("**/app.css", async x => { const r = await x.fetch(); x.fulfill({ response: r, body: (await r.text()).replace(/light-dark\(|color-mix\(|oklch\(/g, "unknown(") }); });
     await page.addInitScript(sample + ";window.OM_TEST_BACKEND=()=>OM_SAMPLE()");
     await page.goto(url + "#orders"); await page.click("[data-act=add]");
-    same(await page.evaluate(() => ["#dialog", "#dialog input", "#write"].map(q => getComputedStyle(document.querySelector(q)).backgroundColor)), colorScheme === "light" ? ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(31, 107, 87)"] : ["rgb(18, 25, 22)", "rgb(18, 25, 22)", "rgb(95, 191, 159)"], colorScheme + ": the order form is solid in an older browser");
+    same(await page.evaluate(() => ["#dialog", "#dialog input", "#write"].map(q => getComputedStyle(document.querySelector(q)).backgroundColor)), ["rgb(18, 25, 22)", "rgb(18, 25, 22)", "rgb(95, 191, 159)"], "device set to " + colorScheme + ": the order form is solid and dark in an older browser");
     if (shots) await page.screenshot({ path: shots + "/old-" + colorScheme + ".png" });
     await page.close();
   }
