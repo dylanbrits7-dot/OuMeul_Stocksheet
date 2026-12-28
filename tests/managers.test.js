@@ -113,6 +113,17 @@ server.listen(0, async () => {
     same(errors, [], name + ": no script errors");
     await page.close();
   }
+  // An older browser drops colours it doesn't know, and then the forms are see-through.
+  for (const colorScheme of ["light", "dark"]) {
+    const page = await browser.newPage({ colorScheme, viewport: { width: 1280, height: 800 } });
+    await page.route(u => u.hostname !== "127.0.0.1", x => x.abort());
+    await page.route("**/app.css", async x => { const r = await x.fetch(); x.fulfill({ response: r, body: (await r.text()).replace(/light-dark\(|color-mix\(|oklch\(/g, "unknown(") }); });
+    await page.addInitScript(sample + ";window.OM_TEST_BACKEND=()=>OM_SAMPLE()");
+    await page.goto(url + "#orders"); await page.click("[data-act=add]");
+    same(await page.evaluate(() => ["#dialog", "#dialog input", "#write"].map(q => getComputedStyle(document.querySelector(q)).backgroundColor)), colorScheme === "light" ? ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(31, 107, 87)"] : ["rgb(18, 25, 22)", "rgb(18, 25, 22)", "rgb(95, 191, 159)"], colorScheme + ": the order form is solid in an older browser");
+    if (shots) await page.screenshot({ path: shots + "/old-" + colorScheme + ".png" });
+    await page.close();
+  }
   // The suppliers can arrive after everything else, on any page.
   for (const tab of ["today", "hub", "handover", "orders", "suppliers", "week"]) {
     const page = await browser.newPage();
