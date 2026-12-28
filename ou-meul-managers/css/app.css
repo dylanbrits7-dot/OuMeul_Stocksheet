@@ -1,7 +1,5 @@
-/* Plain colours per theme, without light-dark(): Chrome before 123 drops it, which left forms see-through on an older Mac. */
-:root,:root[data-theme=light]{color-scheme:light;--top:#1f6b57;--bg:#fff;--ink:#1c2a24;--muted:#56645d;--line:#d3dbd6;--accent:#1f6b57;--on:#fff;--hand:#fbe9b7;--late:#b4342a}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121916;--ink:#e4ebe7;--muted:#9aa8a1;--line:#2f3c36;--accent:#5fbf9f;--on:#0d1a15;--hand:#3d3216;--late:#f08277}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#121916;--ink:#e4ebe7;--muted:#9aa8a1;--line:#2f3c36;--accent:#5fbf9f;--on:#0d1a15;--hand:#3d3216;--late:#f08277}
+/* Always dark, as the owner asked. Plain colours, without light-dark(): Chrome before 123 drops it, which left forms see-through on an older Mac. */
+:root{color-scheme:dark;--top:#1f6b57;--bg:#121916;--ink:#e4ebe7;--muted:#9aa8a1;--line:#2f3c36;--accent:#5fbf9f;--on:#0d1a15;--hand:#3d3216;--late:#f08277}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-wrap:break-word}
 h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.1;margin:0}
